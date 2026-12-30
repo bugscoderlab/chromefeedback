@@ -39,7 +39,7 @@ Screenshots are in `store-assets/` (1280×800 each, as required).
 > • Annotation tools: pen, arrow, box, highlight, and text — all draggable
 >   and resizable
 > • Multiple comments per screenshot, editable any time
-> • Sessions persist across browser restarts (stored locally only)
+> • Sessions persist across browser restarts, scoped per website (stored locally only)
 > • Export to PDF with summary page, page URLs, and optional clean copies
 >
 > Privacy: everything stays in your browser. No accounts, no tracking,

@@ -111,6 +111,15 @@ button.danger { color: #b91c1c; }
 #sidebar section { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; }
 #sidebar h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280; margin: 0 0 8px; }
 
+#domain-select {
+  width: 100%;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+}
+
 #thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .thumb {

@@ -7,6 +7,7 @@
   const state = {
     items: [],
     currentId: null,
+    domain: null,          // which domain's session is being viewed
     tool: 'pen',
     color: '#ef4444',
     inProgress: null,      // annotation being drawn
@@ -21,6 +22,20 @@
 
   /* -------------------------------------------------- data */
 
+  /** Items belonging to the currently viewed domain (session). */
+  function filteredItems() {
+    return state.items.filter((i) => CFDB.domainOf(i.url) === state.domain);
+  }
+
+  function domainsOf(items) {
+    const map = new Map();
+    for (const i of items) {
+      const d = CFDB.domainOf(i.url);
+      map.set(d, (map.get(d) || 0) + 1);
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => d);
+  }
+
   async function loadItems(selectId) {
     state.items = await CFDB.getAll();
     // prune cached object URLs for deleted items
@@ -28,15 +43,53 @@
     for (const [id, cached] of state.imageCache) {
       if (!ids.has(id)) { URL.revokeObjectURL(cached.url); state.imageCache.delete(id); }
     }
-    renderThumbs();
-    if (selectId && state.items.some((i) => i.id === selectId)) {
+
+    const domains = domainsOf(state.items);
+    if (selectId) {
+      const target = state.items.find((i) => i.id === selectId);
+      if (target) state.domain = CFDB.domainOf(target.url);
+    }
+    if (!domains.includes(state.domain)) {
+      // Prefer the active tab's domain; fall back to the largest session.
+      let preferred = null;
+      try {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab) preferred = CFDB.domainOf(tab.url);
+      } catch { /* no tab access — fine */ }
+      state.domain = domains.includes(preferred) ? preferred : (domains[0] || null);
+    }
+    renderDomainSelect(domains);
+    const list = filteredItems();
+    if (selectId && list.some((i) => i.id === selectId)) {
       selectItem(selectId);
-    } else if (state.currentId && state.items.some((i) => i.id === state.currentId)) {
+    } else if (state.currentId && list.some((i) => i.id === state.currentId)) {
       selectItem(state.currentId);
     } else {
-      selectItem(state.items.length ? state.items[0].id : null);
+      selectItem(list.length ? list[0].id : null);
     }
   }
+
+  function renderDomainSelect(domains) {
+    const sel = document.getElementById('domain-select');
+    const list = domains || domainsOf(state.items);
+    sel.innerHTML = '';
+    for (const d of list) {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = d || '(unknown site)';
+      sel.appendChild(opt);
+    }
+    sel.value = state.domain || '';
+    sel.disabled = list.length === 0;
+    document.getElementById('domain-section').style.display = list.length > 1 ? '' : 'none';
+  }
+
+  document.getElementById('domain-select').addEventListener('change', (e) => {
+    state.domain = e.target.value;
+    state.undoStack = [];
+    const list = filteredItems();
+    selectItem(list.length ? list[0].id : null);
+  });
 
   function currentItem() {
     return state.items.find((i) => i.id === state.currentId) || null;
@@ -440,7 +493,8 @@
   function renderThumbs() {
     const wrap = document.getElementById('thumbs');
     wrap.innerHTML = '';
-    state.items.forEach((item, idx) => {
+    const list = filteredItems();
+    list.forEach((item, idx) => {
       const div = document.createElement('div');
       div.className = 'thumb' + (item.id === state.currentId ? ' active' : '');
       const img = document.createElement('img');
@@ -462,9 +516,9 @@
       div.addEventListener('click', () => selectItem(item.id));
       wrap.appendChild(div);
     });
-    const idx = state.items.findIndex((i) => i.id === state.currentId);
+    const idx = list.findIndex((i) => i.id === state.currentId);
     document.getElementById('item-index').textContent =
-      state.items.length ? `(${idx + 1} of ${state.items.length})` : '';
+      list.length ? `(${idx + 1} of ${list.length})` : '';
   }
 
   function selectItem(id) {
@@ -586,7 +640,8 @@
 
   async function runExport() {
     if (state.busy) return;
-    if (!state.items.length) {
+    const sessionItems = filteredItems();
+    if (!sessionItems.length) {
       await showModal({
         title: 'Nothing to export',
         bodyHTML: '<p>Capture at least one screenshot first.</p>',
@@ -610,15 +665,15 @@
 
     state.busy = true;
     try {
-      await CFExport.exportPdf(state.items, { includeClean: wantClean });
+      await CFExport.exportPdf(sessionItems, { includeClean: wantClean });
       const clearIt = await showModal({
         title: 'Session exported',
-        bodyHTML: '<p>The PDF has been downloaded. Do you want to clear this feedback session?</p>',
+        bodyHTML: `<p>The PDF for <b>${state.domain || 'this site'}</b> has been downloaded. Clear that session?</p>`,
         okText: 'Yes, clear it',
         cancelText: 'No, keep it',
       });
       if (clearIt) {
-        await CFDB.clear();
+        for (const item of sessionItems) await CFDB.del(item.id);
         await loadItems();
       }
     } catch (err) {
@@ -636,14 +691,16 @@
   document.getElementById('export').addEventListener('click', runExport);
 
   document.getElementById('new-session').addEventListener('click', async () => {
+    const sessionItems = filteredItems();
+    if (!sessionItems.length) return;
     const ok = await showModal({
       title: 'Start a new session?',
-      bodyHTML: '<p>This deletes all screenshots, annotations, and comments in the current session.</p>',
-      okText: 'Delete everything',
+      bodyHTML: `<p>This deletes all screenshots, annotations, and comments for <b>${state.domain || 'this site'}</b>. Other sites are unaffected.</p>`,
+      okText: 'Delete them',
       cancelText: 'Cancel',
     });
     if (!ok) return;
-    await CFDB.clear();
+    for (const item of sessionItems) await CFDB.del(item.id);
     await loadItems();
   });
 

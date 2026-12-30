@@ -17,7 +17,9 @@ tracker.
 - **Comments** — write plain-text comments per screenshot; they're what your
   AI agent turns into issues.
 - **Persistent sessions** — screenshots, annotations, and comments survive
-  browser restarts (stored locally in IndexedDB; nothing leaves your machine).
+  browser restarts (stored locally in IndexedDB; nothing leaves your
+  machine). Sessions are scoped per website: each domain has its own queue,
+  and the editor shows a switcher when you work across sites.
 - **PDF export** — a summary index page, then each annotated screenshot with
   its numbered comments and the page URL/title on every page. Tall pages are
   sliced across pages instead of shrunk. Optionally include clean

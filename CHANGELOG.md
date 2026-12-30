@@ -4,6 +4,16 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.3.0 — 2026-12-30
+
+### Changed
+- **Sessions follow domains.** Every website gets its own feedback queue —
+  captures from `example.com` and `other.com` no longer mix. The editor
+  shows a domain switcher (visible when more than one site has captures),
+  defaults to the active tab's domain, and export / New Session act only
+  on the domain being viewed. The popup counter shows "N on this site · M
+  total". (Reverses the 1.x "one global session" decision.)
+
 ## 1.2.3 — 2026-12-30
 
 ### Fixed

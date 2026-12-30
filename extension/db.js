@@ -71,6 +71,15 @@
     return tx(db, 'readwrite', (store) => store.clear());
   }
 
+  /** Hostname of a URL, '' if unparseable. Sessions are grouped by domain. */
+  function domainOf(url) {
+    try {
+      return new URL(url).hostname || '';
+    } catch {
+      return '';
+    }
+  }
+
   /** Create a new session item. `image` is a Blob or dataURL string. */
   async function createItem({ url, title, image }) {
     const blob = typeof image === 'string' ? dataUrlToBlob(image) : image;
@@ -79,6 +88,7 @@
       createdAt: new Date().toISOString(),
       url: url || '',
       title: title || '',
+      domain: domainOf(url),
       image: blob,
       annotations: [],
       comments: [],
@@ -96,5 +106,5 @@
     return new Blob([bytes], { type: mime });
   }
 
-  globalThis.CFDB = { put, get, getAll, count, del, clear, createItem, dataUrlToBlob };
+  globalThis.CFDB = { put, get, getAll, count, del, clear, createItem, dataUrlToBlob, domainOf };
 })();

@@ -135,8 +135,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         pendingEditorAction = null;
         return action || {};
       }
-      case 'cf-count':
-        return { count: await CFDB.count() };
+      case 'cf-count': {
+        // Count the active tab's domain session (plus a total), since
+        // sessions follow domains.
+        const tab = await activeTab();
+        const domain = CFDB.domainOf(tab.url);
+        const items = await CFDB.getAll();
+        const count = items.filter((i) => CFDB.domainOf(i.url) === domain).length;
+        return { count, total: items.length };
+      }
       case 'cf-open-editor':
         return openEditor(msg.id || null);
       case 'cf-new-session':

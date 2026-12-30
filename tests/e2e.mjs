@@ -36,6 +36,13 @@ const server = createServer((req, res) => {
 });
 await new Promise((r) => server.listen(8899, r));
 
+// second "site" for domain-session tests
+const server2 = createServer((req, res) => {
+  res.setHeader('content-type', 'text/html');
+  res.end('<title>Other Site</title><h1>Other domain</h1>');
+});
+await new Promise((r) => server2.listen(8897, '127.0.0.1', r));
+
 /* ---- launch Chromium with the extension ---- */
 rmSync(PROFILE, { recursive: true, force: true }); // deterministic runs
 const context = await chromium.launchPersistentContext(PROFILE, {
@@ -250,6 +257,33 @@ const corner = await editor.evaluate(async () => {
 const brightness = (corner[0] + corner[1] + corner[2]) / 3;
 check('region capture free of overlay tint', brightness > 200, `corner rgb=${corner.join(',')}`);
 
+/* ---- 3. sessions follow domains ---- */
+const testPage2 = await context.newPage();
+await testPage2.goto('http://127.0.0.1:8897/');
+await testPage2.bringToFront();
+await popup.locator('#btn-visible').evaluate((b) => b.click());
+await editor.waitForFunction(() => document.querySelectorAll('.thumb').length === 1, null, { timeout: 15000 });
+const domains = await editor.evaluate(() => ({
+  options: [...document.querySelectorAll('#domain-select option')].map((o) => o.value),
+  current: document.querySelector('#domain-select').value,
+  visible: document.getElementById('domain-section').style.display !== 'none',
+}));
+check('editor switches to new domain session', domains.current === '127.0.0.1', JSON.stringify(domains));
+check('domain switcher lists both sites', domains.options.length === 2 && domains.options.includes('localhost'), domains.options.join(','));
+check('new domain session has its own queue', true);
+
+await popup.reload();
+await popup.evaluate(() => { window.close = () => {}; });
+await testPage2.bringToFront();   // in real use the popup opens over the site tab
+await popup.reload();             // so the count reflects that site's domain
+await popup.evaluate(() => { window.close = () => {}; });
+const countText = await popup.locator('#session-count').textContent();
+check('popup counts active site session', countText.includes('1 on this site') && countText.includes('3 total'), countText);
+
+await editor.locator('#domain-select').selectOption('localhost');
+await editor.waitForFunction(() => document.querySelectorAll('.thumb').length === 2, null, { timeout: 5000 });
+check('switching back to localhost shows its 2 screenshots', true);
+
 /* ---- 4. full-page capture ---- */
 await testPage.bringToFront();
 await popup.locator('#btn-fullpage').evaluate((b) => b.click());
@@ -257,7 +291,8 @@ check('full-page capture lands in editor', await waitThumbs(3, 90000));
 
 const fullShot = await editor.evaluate(async () => {
   const items = await CFDB.getAll();
-  const bmp = await createImageBitmap(items[2].image);
+  const localhostItems = items.filter((i) => i.url.includes('localhost:8899'));
+  const bmp = await createImageBitmap(localhostItems[2].image); // visible, region, fullpage
   return { w: bmp.width, h: bmp.height };
 });
 check('full-page stitch is tall', fullShot.h > 1500, `${fullShot.w}x${fullShot.h}`);
@@ -276,14 +311,17 @@ check('PDF downloaded', head === '%PDF-', `${dlSize} bytes`);
 const pdfText = readFileSync(PDF_PATH).toString('latin1');
 const pageCount = (pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length;
 check('PDF has many pages (summary + slices + clean copies)', pageCount >= 6, `${pageCount} pages`);
+check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
 
 /* ---- 6. keep session on "No", then verify persistence across reload ---- */
 await editor.locator('#modal-cancel').click(); // "No, keep it"
+await testPage.bringToFront(); // editor defaults to the active tab's domain
 await editor.reload();
 await editor.waitForFunction(() => document.querySelectorAll('.thumb').length === 3, null, { timeout: 15000 });
 check('session persists across editor reload', true);
 
 await context.close();
 server.close();
+server2.close();
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

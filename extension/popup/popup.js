@@ -25,7 +25,10 @@ async function refreshCount() {
   // messaging, so ask the background page... it exposes count via a message.
   const resp = await send('cf-count');
   const n = (resp && resp.count) || 0;
-  countEl.textContent = `${n} screenshot${n === 1 ? '' : 's'}`;
+  const total = (resp && resp.total) || 0;
+  countEl.textContent = total > n
+    ? `${n} on this site · ${total} total`
+    : `${n} screenshot${n === 1 ? '' : 's'}`;
 }
 
 async function doCapture(type) {
