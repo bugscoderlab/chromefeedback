@@ -75,35 +75,25 @@
     y += 18;
     doc.setTextColor(0);
 
-    if (opts && opts.generalNote) {
+    if (opts && opts.generalNotes && opts.generalNotes.length) {
       doc.setFont(undefined, 'bold');
       doc.setFontSize(11);
-      doc.text('## Site note', MARGIN, y);
+      doc.text('## Site notes', MARGIN, y);
       doc.setFont(undefined, 'normal');
       doc.setFontSize(10);
       doc.setTextColor(80);
-      const noteLines = doc.splitTextToSize(opts.generalNote, CONTENT_W);
+      const noteLines = [];
+      opts.generalNotes.forEach((text) => {
+        doc.splitTextToSize(text, CONTENT_W - 6).forEach((line, j) => {
+          noteLines.push(j === 0 ? `- ${line}` : `  ${line}`);
+        });
+      });
       doc.text(noteLines, MARGIN, y + 5, { lineHeightFactor: 1.45 });
       doc.setTextColor(0);
       y += noteLines.length * 4.6 + 8;
     }
 
-    items.forEach((item, i) => {
-      if (y > PAGE_H - MARGIN - FOOTER_RESERVE - 14) addPage({ summary: true });
-      doc.setFontSize(10);
-      doc.setFont(undefined, 'bold');
-      doc.text(`${i + 1}. ${truncate(item.title || '(no title)', 70)}`, MARGIN, y);
-      doc.setFont(undefined, 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(110);
-      const urlLines = doc.splitTextToSize(`   <${item.url || ''}>`, CONTENT_W - 6);
-      doc.text(urlLines, MARGIN + 4, y + 4);
-      doc.text(`   Captured ${new Date(item.createdAt).toLocaleString()}   ·   ${(item.comments || []).length} comment(s)`, MARGIN + 4, y + 4 + urlLines.length * 4);
-      doc.setTextColor(0);
-      y += 6 + urlLines.length * 4 + 5;
-    });
-
-    /* ---- session-level technical details (shared, first page) ---- */
+    /* ---- session-level technical details (always on the first page) ---- */
 
     const envItem = items.find((i) => i.env);
     const aggErrors = aggregateErrors(items);
@@ -134,6 +124,21 @@
       }
       y = cy + 8;
     }
+
+    items.forEach((item, i) => {
+      if (y > PAGE_H - MARGIN - FOOTER_RESERVE - 14) addPage({ summary: true });
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'bold');
+      doc.text(`${i + 1}. ${truncate(item.title || '(no title)', 70)}`, MARGIN, y);
+      doc.setFont(undefined, 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(110);
+      const urlLines = doc.splitTextToSize(`   <${item.url || ''}>`, CONTENT_W - 6);
+      doc.text(urlLines, MARGIN + 4, y + 4);
+      doc.text(`   Captured ${new Date(item.createdAt).toLocaleString()}   ·   ${(item.comments || []).length} comment(s)`, MARGIN + 4, y + 4 + urlLines.length * 4);
+      doc.setTextColor(0);
+      y += 6 + urlLines.length * 4 + 5;
+    });
 
     /* ---------------- screenshot sections ---------------- */
 

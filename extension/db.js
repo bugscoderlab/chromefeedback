@@ -80,11 +80,11 @@
     return reqResult(db.transaction(META, 'readonly').objectStore(META).get(domain));
   }
 
-  async function putMeta(domain, comment) {
+  async function putMeta(domain, notes) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const t = db.transaction(META, 'readwrite');
-      t.objectStore(META).put({ domain, comment, updatedAt: new Date().toISOString() });
+      t.objectStore(META).put({ domain, notes, updatedAt: new Date().toISOString() });
       t.oncomplete = () => resolve();
       t.onerror = () => reject(t.error);
     });

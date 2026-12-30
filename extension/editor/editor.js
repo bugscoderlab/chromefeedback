@@ -63,7 +63,7 @@
       state.domain = domains.includes(preferred) ? preferred : (domains[0] || null);
     }
     renderDomainSelect(domains);
-    renderSiteNote();
+    renderSiteNotes();
     const list = filteredItems();
     if (selectId && list.some((i) => i.id === selectId)) {
       selectItem(selectId);
@@ -93,29 +93,104 @@
     state.domain = e.target.value;
     state.undoStack = [];
     const list = filteredItems();
-    renderSiteNote();
+    renderSiteNotes();
     selectItem(list.length ? list[0].id : null);
   });
 
-  /* -------------------------------------------------- site note (per domain) */
+  /* -------------------------------------------------- site notes (per domain) */
 
-  const siteNoteEl = document.getElementById('site-note');
+  const siteNoteInput = document.getElementById('site-note-input');
 
-  async function renderSiteNote() {
+  /** Meta records used to hold a single `comment` string — migrate on read. */
+  function metaToNotes(meta) {
+    if (!meta) return [];
+    if (Array.isArray(meta.notes)) return meta.notes;
+    if (meta.comment) {
+      return [{ id: 'migrated', text: meta.comment, createdAt: meta.updatedAt || new Date().toISOString() }];
+    }
+    return [];
+  }
+
+  async function renderSiteNotes() {
     const meta = state.domain ? await CFDB.getMeta(state.domain) : null;
     document.getElementById('site-note-domain').textContent = state.domain ? `(${state.domain})` : '';
-    if (document.activeElement !== siteNoteEl) {
-      siteNoteEl.value = (meta && meta.comment) || '';
+    if (document.activeElement !== siteNoteInput) {
+      renderSiteNotesList(metaToNotes(meta));
     }
   }
 
-  async function saveSiteNote() {
-    if (!state.domain) return;
-    await CFDB.putMeta(state.domain, siteNoteEl.value.trim());
+  function renderSiteNotesList(notes) {
+    const list = document.getElementById('site-notes');
+    list.innerHTML = '';
+    notes.forEach((n, idx) => {
+      const li = document.createElement('li');
+      const text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = n.text;
+      li.appendChild(text);
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      const edit = document.createElement('button');
+      edit.textContent = 'Edit';
+      edit.addEventListener('click', () => editSiteNote(li, n));
+      const del = document.createElement('button');
+      del.textContent = 'Delete';
+      del.addEventListener('click', async () => {
+        if (!confirm(`Delete site note ${idx + 1}?`)) return;
+        await persistSiteNotes(metaToNotes(state.domain ? await CFDB.getMeta(state.domain) : null)
+          .filter((x) => x.id !== n.id));
+        await renderSiteNotes();
+      });
+      row.appendChild(edit);
+      row.appendChild(del);
+      li.appendChild(row);
+      list.appendChild(li);
+    });
   }
 
-  document.getElementById('save-site-note').addEventListener('click', saveSiteNote);
-  siteNoteEl.addEventListener('blur', saveSiteNote);
+  function editSiteNote(li, note) {
+    const area = document.createElement('textarea');
+    area.rows = 3;
+    area.value = note.text;
+    area.style.cssText = 'width:100%;font:inherit;margin-bottom:4px;';
+    const save = document.createElement('button');
+    save.textContent = 'Save';
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    li.innerHTML = '';
+    li.appendChild(area);
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.appendChild(save);
+    row.appendChild(cancel);
+    li.appendChild(row);
+    area.focus();
+
+    cancel.addEventListener('click', renderSiteNotes);
+    save.addEventListener('click', async () => {
+      const text = area.value.trim();
+      if (!text) return renderSiteNotes();
+      note.text = text;
+      await persistSiteNotes(metaToNotes(state.domain ? await CFDB.getMeta(state.domain) : null));
+      await renderSiteNotes();
+    });
+  }
+
+  async function persistSiteNotes(notes) {
+    if (!state.domain) return;
+    await CFDB.putMeta(state.domain, notes);
+  }
+
+  document.getElementById('add-site-note').addEventListener('click', async () => {
+    const text = siteNoteInput.value.trim();
+    if (!text || !state.domain) return;
+    const notes = metaToNotes(await CFDB.getMeta(state.domain));
+    notes.push({ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() });
+    siteNoteInput.value = '';
+    await persistSiteNotes(notes);
+    await renderSiteNotes();
+  });
 
   function currentItem() {
     return state.items.find((i) => i.id === state.currentId) || null;
@@ -486,7 +561,7 @@
         '<p><b>Getting feedback out</b></p>' +
         '<p>1. Capture screenshots with the extension popup (visible area, a region, or the full page).<br>' +
         '2. Annotate each one and write comments on the right — comments are what your AI agent reads.<br>' +
-        '3. Add a <b>site note</b> for overall feedback about the whole website.<br>' +
+        '3. Add <b>site notes</b> for overall feedback about the whole website.<br>' +
         '4. Export PDF. Each website keeps its own session; switch sites with the Website dropdown.<br>' +
         'Esc closes this window.</p>' +
         '<p><b>Tools</b> (click the toolbar or press the key)</p>' +
@@ -787,7 +862,7 @@
       const meta = state.domain ? await CFDB.getMeta(state.domain) : null;
       await CFExport.exportPdf(sessionItems, {
         includeClean: wantClean,
-        generalNote: meta && meta.comment,
+        generalNotes: metaToNotes(meta).map((n) => n.text),
       });
       const clearIt = await showModal({
         title: 'Session exported',

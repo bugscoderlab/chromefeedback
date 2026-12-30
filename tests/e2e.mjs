@@ -359,14 +359,16 @@ const itemsAfter = await editor.evaluate(async () => (await CFDB.getAll()).lengt
 check('capturing the editor itself is rejected with a message',
   bannerText.includes('PageNote itself') && itemsAfter === itemsBefore, bannerText);
 
-/* ---- 3c. site note per domain ---- */
-await editor.locator('#site-note').fill('Whole page feels slow on first load.');
-await editor.locator('#save-site-note').click();
+/* ---- 3c. site notes per domain (comments-style list) ---- */
+await editor.locator('#site-note-input').fill('Whole page feels slow on first load.');
+await editor.locator('#add-site-note').click();
+await editor.waitForTimeout(400);
 const noteSaved = await editor.evaluate(async () => {
   const meta = await CFDB.getMeta('localhost');
-  return meta && meta.comment;
+  return !!(meta && Array.isArray(meta.notes) &&
+    meta.notes.some((n) => n.text === 'Whole page feels slow on first load.'));
 });
-check('site note saved per domain', noteSaved === 'Whole page feels slow on first load.', String(noteSaved));
+check('site note added to the domain list', noteSaved === true);
 
 /* ---- 4. full-page capture ---- */
 await testPage.bringToFront();
@@ -403,6 +405,11 @@ const imageCount = (pdfText.match(/\/Subtype\s*\/Image/g) || []).length;
 check('PDF embeds every screenshot image', imageCount >= 4, `${imageCount} images`);
 check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
 check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
+const idxTech = pdfText.indexOf('## Technical details');
+const idxFirstItem = pdfText.indexOf('1. Feedback Test Page');
+check('technical details on page 1, before the item list',
+  idxTech !== -1 && idxFirstItem !== -1 && idxTech < idxFirstItem,
+  `tech@${idxTech} items@${idxFirstItem}`);
 check('PDF is markdown-structured for AI extraction',
   pdfText.includes('# Website Feedback Report') && pdfText.includes('## Screenshot 1 of 3'),
   'headings present');

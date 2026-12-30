@@ -4,6 +4,23 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.12.0 — 2026-12-30
+
+### Changed
+- **Site notes are a list, added one at a time** — same interaction as
+  screenshot comments (type → Add, with Edit/Delete per entry). Existing
+  single site notes migrate to the first entry automatically.
+- **`## Technical details` always sits on the first page**, right under
+  the site notes and before the item list — previously a long item list
+  could push it to a later page.
+
+## 1.11.2 — 2026-12-30
+
+### Fixed
+- Landscape screenshots were missing from the PDF (the aspect-aware
+  refactor left their branch empty). e2e now counts embedded images so a
+  missing screenshot fails the suite.
+
 ## 1.11.1 — 2026-12-30
 
 ### Changed

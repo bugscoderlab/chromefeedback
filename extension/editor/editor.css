@@ -171,9 +171,9 @@ button.danger { color: #b91c1c; }
 
 .thumb:hover .del { display: block; }
 
-#comments { list-style: none; margin: 0 0 8px; padding: 0; }
+#comments, #site-notes { list-style: none; margin: 0 0 8px; padding: 0; }
 
-#comments li {
+#comments li, #site-notes li {
   background: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 7px;
@@ -181,11 +181,11 @@ button.danger { color: #b91c1c; }
   margin-bottom: 6px;
 }
 
-#comments li .text { white-space: pre-wrap; word-break: break-word; }
-#comments li .row { display: flex; gap: 6px; margin-top: 5px; }
-#comments li .row button { padding: 2px 8px; font-size: 12px; }
+#comments li .text, #site-notes li .text { white-space: pre-wrap; word-break: break-word; }
+#comments li .row, #site-notes li .row { display: flex; gap: 6px; margin-top: 5px; }
+#comments li .row button, #site-notes li .row button { padding: 2px 8px; font-size: 12px; }
 
-#comment-input, #site-note {
+#comment-input, #site-note-input {
   width: 100%;
   font: inherit;
   border: 1px solid #d1d5db;
@@ -194,7 +194,7 @@ button.danger { color: #b91c1c; }
   resize: vertical;
 }
 
-#add-comment { width: 100%; margin-top: 6px; }
+#add-comment, #add-site-note { width: 100%; margin-top: 6px; }
 
 #meta-url, #meta-title {
   margin: 0 0 4px;
