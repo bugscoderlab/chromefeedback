@@ -4,6 +4,13 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.10.0 — 2026-12-30
+
+### Changed
+- **One screenshot = one PDF page.** Tall screenshots (e.g. full-page
+  captures) are now scaled to fit a single page instead of being sliced
+  across pages. (Reverses the 1.2.0-era slicing decision.)
+
 ## 1.9.3 — 2026-12-30
 
 ### Fixed

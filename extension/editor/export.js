@@ -105,39 +105,16 @@
 
     /* ---------------- screenshot sections ---------------- */
 
-    const maxImgH = PAGE_H - 2 * MARGIN - FOOTER_RESERVE;
-
-    /** Draw a (possibly tall) canvas across as many pages as needed. */
+    /** Draw a screenshot scaled to fit a single page (one shot, one page). */
     function addImagePages(canvas, meta) {
-      const imgHmm = (canvas.height * CONTENT_W) / canvas.width;
-      const fits = imgHmm <= maxImgH;
-
-      if (fits) {
-        if (y + imgHmm > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(meta);
-        doc.addImage(toJpeg(canvas), 'JPEG', MARGIN, y, CONTENT_W, imgHmm);
-        y += imgHmm + 4;
-        return;
-      }
-
-      const slices = Math.ceil(imgHmm / maxImgH);
-      const sliceHmm = imgHmm / slices;
-      const slicePx = canvas.height / slices;
-      for (let k = 0; k < slices; k++) {
-        if (k === 0) {
-          if (y + sliceHmm > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(meta);
-        } else {
-          addPage(meta);
-        }
-        const tmp = document.createElement('canvas');
-        tmp.width = canvas.width;
-        tmp.height = Math.ceil(slicePx);
-        tmp.getContext('2d').drawImage(
-          canvas, 0, Math.round(k * slicePx), canvas.width, Math.ceil(slicePx),
-          0, 0, canvas.width, Math.ceil(slicePx)
-        );
-        doc.addImage(toJpeg(tmp), 'JPEG', MARGIN, y, CONTENT_W, sliceHmm);
-        y += sliceHmm;
-      }
+      const availH = PAGE_H - y - FOOTER_RESERVE - 4;
+      const hAtFull = (canvas.height * CONTENT_W) / canvas.width;
+      const scale = Math.min(1, availH / hAtFull);
+      const w = CONTENT_W * scale;
+      const h = hAtFull * scale;
+      if (h <= 0 || w <= 0) return;
+      doc.addImage(toJpeg(canvas), 'JPEG', MARGIN + (CONTENT_W - w) / 2, y, w, h);
+      y += h + 4;
     }
 
     function addComments(item) {

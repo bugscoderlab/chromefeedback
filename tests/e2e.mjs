@@ -394,7 +394,8 @@ const head = readFileSync(PDF_PATH).subarray(0, 5).toString();
 check('PDF downloaded', head === '%PDF-', `${dlSize} bytes`);
 const pdfText = readFileSync(PDF_PATH).toString('latin1');
 const pageCount = (pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length;
-check('PDF has many pages (summary + slices + clean copies)', pageCount >= 6, `${pageCount} pages`);
+check('PDF pages: summary + one page per screenshot (+ clean copies)',
+  pageCount >= 6, `${pageCount} pages`);
 check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
 check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
 check('PDF is markdown-structured for AI extraction',
