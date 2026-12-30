@@ -4,6 +4,13 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.2.3 — 2026-12-30
+
+### Fixed
+- Region captures no longer include the dim selection overlay — the
+  content script waits for a repaint after dismissing the overlay before
+  the background captures the tab.
+
 ## 1.2.2 — 2026-12-30
 
 ### Added

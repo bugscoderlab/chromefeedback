@@ -39,7 +39,12 @@
         document.removeEventListener('mousemove', onMove, true);
         document.removeEventListener('mouseup', onUp, true);
         document.removeEventListener('keydown', onKey, true);
-        resolve(result);
+        // The capture fires as soon as we resolve — wait for the browser to
+        // actually paint the overlay-free frame first, otherwise the dim
+        // overlay and selection border get baked into the screenshot.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          setTimeout(() => resolve(result), 100);
+        }));
       }
 
       function onKey(e) {

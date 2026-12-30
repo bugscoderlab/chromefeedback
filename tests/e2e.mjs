@@ -234,6 +234,22 @@ const regionShot = await editor.evaluate(async () => {
 });
 check('region shot is a PNG blob', regionShot.type === 'image/png');
 
+// The dim overlay must not be baked into the capture: the test page
+// background at the crop corner is near-white (248,250,252); with the
+// rgba(0,0,0,0.45) overlay it would average ~137.
+const corner = await editor.evaluate(async () => {
+  const items = await CFDB.getAll();
+  const bmp = await createImageBitmap(items[1].image);
+  const c = document.createElement('canvas');
+  c.width = bmp.width; c.height = bmp.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(bmp, 0, 0);
+  const d = ctx.getImageData(5, 5, 1, 1).data;
+  return [d[0], d[1], d[2]];
+});
+const brightness = (corner[0] + corner[1] + corner[2]) / 3;
+check('region capture free of overlay tint', brightness > 200, `corner rgb=${corner.join(',')}`);
+
 /* ---- 4. full-page capture ---- */
 await testPage.bringToFront();
 await popup.locator('#btn-fullpage').evaluate((b) => b.click());
