@@ -172,7 +172,9 @@
       ] : [];
       const errLines = [];
       if (hasErrors) {
-        item.errors.slice(0, 8).forEach((er, i) => errLines.push(`${i + 1}. [${er.kind}] ${er.text}`));
+        item.errors.slice(0, 8).forEach((er, i) => {
+          errLines.push(`${i + 1}. [${er.kind}] ${er.text}${er.count > 1 ? ` (×${er.count})` : ''}`);
+        });
       }
       const envWrapped = envBullets.length ? doc.splitTextToSize(envBullets.join('\n'), CONTENT_W) : [];
       const errWrapped = errLines.length ? doc.splitTextToSize(errLines.join('\n'), CONTENT_W) : [];

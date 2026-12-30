@@ -641,7 +641,7 @@
         (item.errors && item.errors.length ? ` · ${item.errors.length} page error(s)` : '');
       for (const er of (item.errors || []).slice(0, 5)) {
         const li = document.createElement('li');
-        li.textContent = `${er.kind}: ${er.text}`;
+        li.textContent = `${er.kind}: ${er.text}${er.count > 1 ? ` (×${er.count})` : ''}`;
         errs.appendChild(li);
       }
     } else {

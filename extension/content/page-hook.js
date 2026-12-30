@@ -5,13 +5,29 @@
   if (window.__cfPageHook) return;
   window.__cfPageHook = true;
 
+  /** Stringify console arguments usefully (Events, Errors, objects). */
+  function fmt(arg) {
+    if (typeof arg === 'string') return arg;
+    if (arg instanceof Error) return arg.message + (arg.stack ? ` | ${arg.stack.split('\n')[1] || ''}` : '');
+    if (arg && typeof arg === 'object') {
+      if (typeof Event !== 'undefined' && arg instanceof Event) {
+        let s = `Event(${arg.type || '?'})`;
+        if (arg.message) s += `: ${arg.message}`;
+        if (arg.reason) s += ` reason: ${fmt(arg.reason)}`;
+        return s;
+      }
+      try { return JSON.stringify(arg); } catch { return String(arg); }
+    }
+    return String(arg);
+  }
+
   const send = (kind, text) => {
     window.dispatchEvent(new CustomEvent('__cf_page_error', { detail: { kind, text } }));
   };
 
   const orig = console.error;
   console.error = function () {
-    send('console.error', Array.prototype.map.call(arguments, String).join(' '));
+    send('console.error', Array.prototype.map.call(arguments, fmt).join(' '));
     return orig.apply(console, arguments);
   };
 

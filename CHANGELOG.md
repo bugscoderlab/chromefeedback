@@ -4,6 +4,15 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.9.3 — 2026-12-30
+
+### Fixed
+- Console errors are stringified usefully — Events and objects no longer
+  appear as `[object Event]`; Error messages and basic structure are
+  preserved.
+- Identical page errors are deduplicated with occurrence counts
+  (`(×13)`) instead of flooding the sidebar and PDF with repeats.
+
 ## 1.9.2 — 2026-12-30
 
 ### Changed

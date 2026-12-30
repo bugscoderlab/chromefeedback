@@ -10,15 +10,22 @@
     document.documentElement.setAttribute('data-pagenote-collector', '1');
   }
 
-  const errors = [];
-  const seen = new Map(); // dedupe repeated identical errors within 1s
+  const errors = [];        // unique errors, most recent last
+  const index = new Map();  // "kind\ntext" -> entry in errors
 
   function record(kind, text) {
     text = String(text).slice(0, 400);
-    const now = Date.now();
-    if (seen.get(text) > now - 1000) return;
-    seen.set(text, now);
-    if (errors.length < 20) errors.push({ kind, text, at: new Date(now).toISOString() });
+    const key = `${kind}\n${text}`;
+    const existing = index.get(key);
+    if (existing) {
+      existing.count = (existing.count || 1) + 1;
+      existing.at = new Date().toISOString();
+      return;
+    }
+    if (errors.length >= 20) return;
+    const entry = { kind, text, at: new Date().toISOString(), count: 1 };
+    errors.push(entry);
+    index.set(key, entry);
   }
 
   // 1) page-world hook via an external script — reliable execution, works
