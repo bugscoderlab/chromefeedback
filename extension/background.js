@@ -9,6 +9,10 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   if (tabId === editorTabId) editorTabId = null;
 });
 
+chrome.commands.onCommand.addListener((command) => {
+  if (command === 'open-editor') openEditor(null);
+});
+
 /* -------------------------------------------------- capture helpers */
 
 async function activeTab() {

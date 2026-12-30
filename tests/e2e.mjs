@@ -384,6 +384,16 @@ await editor.reload();
 await editor.waitForFunction(() => document.querySelectorAll('.thumb').length === 3, null, { timeout: 15000 });
 check('session persists across editor reload', true);
 
+/* ---- 7. reopen the editor without capturing ---- */
+await editor.close();
+const editor2Promise = context.waitForEvent('page');
+await testPage.bringToFront();
+await popup.locator('#btn-editor').evaluate((b) => b.click());
+const editor2 = await editor2Promise;
+await editor2.waitForURL(/editor\.html/);
+await editor2.waitForFunction(() => document.querySelectorAll('.thumb').length === 3, null, { timeout: 15000 });
+check('editor opens from the popup without capturing', true);
+
 await context.close();
 server.close();
 server2.close();

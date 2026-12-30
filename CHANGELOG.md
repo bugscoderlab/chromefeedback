@@ -4,6 +4,18 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.7.0 — 2026-12-30
+
+### Added
+- **Alt+Shift+E opens the editor from anywhere** — no popup, no capture
+  needed to get back to your screenshot list. Rebindable at
+  chrome://extensions/shortcuts.
+- e2e coverage for reopening the editor from the popup after closing it.
+
+### Changed
+- Popup button renamed to "🗂 View screenshots" so opening the list is
+  discoverable next to the capture buttons.
+
 ## 1.6.1 — 2026-12-30
 
 ### Fixed
