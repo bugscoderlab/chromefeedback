@@ -4,6 +4,29 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.9.2 — 2026-12-30
+
+### Changed
+- Full markdown conformance for the PDF text layer: URLs are now autolinks
+  (`<https://…>`) in the summary and footers, alongside the existing
+  headings, ordered lists, and bullets.
+
+## 1.9.1 — 2026-12-30
+
+### Changed
+- PDF summary list uses plain markdown numbering (`1.` `2.`) instead of
+  `- [1]` task-list syntax.
+
+## 1.9.0 — 2026-12-30
+
+### Changed
+- The PDF text layer is markdown-structured for AI extraction: `#`/`##`/
+  `###` headings, `-` bullets, `1.` numbered comments and error lists.
+
+### Fixed
+- New Session and clear-after-export now also delete the domain's site
+  note.
+
 ## 1.8.0 — 2026-12-30
 
 ### Added

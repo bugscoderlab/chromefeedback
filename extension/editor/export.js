@@ -40,8 +40,8 @@
   function footerText(meta) {
     if (!meta || meta.summary) return '# Website Feedback Report';
     const parts = [];
+    if (meta.url) parts.push(`<${meta.url}>`);
     if (meta.title) parts.push(meta.title);
-    if (meta.url) parts.push(meta.url);
     return parts.join(' — ');
   }
 
@@ -92,13 +92,13 @@
       if (y > PAGE_H - MARGIN - FOOTER_RESERVE - 14) addPage({ summary: true });
       doc.setFontSize(10);
       doc.setFont(undefined, 'bold');
-      doc.text(`- [${i + 1}] ${truncate(item.title || '(no title)', 70)}`, MARGIN, y);
+      doc.text(`${i + 1}. ${truncate(item.title || '(no title)', 70)}`, MARGIN, y);
       doc.setFont(undefined, 'normal');
       doc.setFontSize(8);
       doc.setTextColor(110);
-      const urlLines = doc.splitTextToSize(`  ${item.url || ''}`, CONTENT_W - 6);
+      const urlLines = doc.splitTextToSize(`   <${item.url || ''}>`, CONTENT_W - 6);
       doc.text(urlLines, MARGIN + 4, y + 4);
-      doc.text(`  Captured ${new Date(item.createdAt).toLocaleString()}   ·   ${(item.comments || []).length} comment(s)`, MARGIN + 4, y + 4 + urlLines.length * 4);
+      doc.text(`   Captured ${new Date(item.createdAt).toLocaleString()}   ·   ${(item.comments || []).length} comment(s)`, MARGIN + 4, y + 4 + urlLines.length * 4);
       doc.setTextColor(0);
       y += 6 + urlLines.length * 4 + 5;
     });

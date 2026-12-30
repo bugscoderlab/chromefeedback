@@ -400,6 +400,8 @@ check('PDF summary carries the site note', pdfText.includes('Whole page feels sl
 check('PDF is markdown-structured for AI extraction',
   pdfText.includes('# Website Feedback Report') && pdfText.includes('## Screenshot 1 of 3'),
   'headings present');
+check('PDF summary uses a plain numbered list', pdfText.includes('1. Feedback Test Page'));
+check('PDF URLs are markdown autolinks', pdfText.includes('<http://localhost:8899/>'));
 check('PDF carries technical details and console errors',
   pdfText.includes('### Technical details') && pdfText.includes('pagenote-test-error'));
 
