@@ -363,6 +363,12 @@
     } else {
       item.annotations.push(ann);
       await saveCurrent();
+      if (ann.type !== 'pen') {
+        // placing a shape is usually followed by adjusting it — switch to
+        // select with the new annotation active so it can be moved/resized
+        setTool('select');
+        setSelection(ann.id);
+      }
     }
     render();
   });
@@ -407,15 +413,18 @@
       }
       if (!text) return render();
       state.undoStack.push(JSON.stringify(item.annotations));
-      item.annotations.push({
+      const ann = {
         id: crypto.randomUUID(),
         type: 'text',
         points: [toNormalized({ x: cssPos.x * (window.devicePixelRatio || 1), y: cssPos.y * (window.devicePixelRatio || 1) })],
         text,
         color: state.color,
         fontSize: 0.032,
-      });
+      };
+      item.annotations.push(ann);
       await saveCurrent();
+      setTool('select');
+      setSelection(ann.id);
       render();
     };
 
@@ -427,10 +436,10 @@
     ta.addEventListener('blur', commit);
   }
 
-  /** Double-click a placed text annotation (select tool) to edit it. */
+  /** Double-click a placed text annotation to edit it (any tool). */
   stage.addEventListener('dblclick', (e) => {
     const item = currentItem();
-    if (!item || state.tool !== 'select') return;
+    if (!item || state.tool === 'text') return;
     const p = eventPos(e);
     const hit = [...item.annotations].reverse()
       .find((a) => a.type === 'text' &&
@@ -480,12 +489,34 @@
   document.getElementById('delete-ann').addEventListener('click', deleteSelected);
 
   const KEY_TOOLS = { v: 'select', p: 'pen', a: 'arrow', r: 'rect', h: 'highlight', t: 'text' };
+  let savedTool = null; // tool to restore when Space is released
+
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') {
+      // temporary select tool: hold Space to move/resize, release to return
+      if (state.tool !== 'select') {
+        savedTool = state.tool;
+        setTool('select');
+      }
+      e.preventDefault();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) { e.preventDefault(); deleteSelected(); return; }
     const tool = KEY_TOOLS[e.key.toLowerCase()];
     if (tool && !e.ctrlKey && !e.metaKey) setTool(tool);
+  });
+
+  document.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' && savedTool) {
+      setTool(savedTool);
+      savedTool = null;
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    if (savedTool) { setTool(savedTool); savedTool = null; }
   });
 
   /* -------------------------------------------------- thumbnails */

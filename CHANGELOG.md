@@ -4,6 +4,20 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.4.0 — 2026-12-30
+
+### Added
+- **Auto-select after placing** — drawing a box, arrow, or highlight (or
+  placing text) immediately switches to the select tool with the new
+  annotation selected, ready to move or resize with no extra click.
+- **Hold Space for temporary select** — drag any annotation while Space is
+  held; releasing Space returns to the previous tool. (Pen keeps the old
+  behavior of staying active after each stroke.)
+
+### Changed
+- Double-clicking a text annotation now edits it regardless of the active
+  tool.
+
 ## 1.3.0 — 2026-12-30
 
 ### Changed

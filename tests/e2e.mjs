@@ -128,6 +128,14 @@ await editor.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.65);
 await editor.mouse.down();
 await editor.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.25, { steps: 5 });
 await editor.mouse.up();
+await editor.waitForFunction(() =>
+  document.querySelector('#toolbar .tool.active')?.dataset.tool === 'select' &&
+  !document.getElementById('delete-ann').disabled, null, { timeout: 5000 }).catch(() => {});
+const autoSel = await editor.evaluate(() => ({
+  tool: document.querySelector('#toolbar .tool.active')?.dataset.tool,
+  selected: !document.getElementById('delete-ann').disabled,
+}));
+check('placing a shape auto-selects it', autoSel.tool === 'select' && autoSel.selected, JSON.stringify(autoSel));
 
 /* ---- 2b. text annotation ---- */
 await editor.locator('[data-tool="text"]').click();
@@ -198,6 +206,27 @@ const expectedDelta = (60 * geom.dpr) / (geom.s * geom.iw);
 check('annotation moves with select tool',
   Math.abs((xAfter - xBefore) - expectedDelta) < Math.max(expectedDelta * 0.25, 0.005),
   `dx=${(xAfter - xBefore).toFixed(4)} expected≈${expectedDelta.toFixed(4)}`);
+
+/* ---- 2f. hold Space to move without switching tools ---- */
+await editor.locator('[data-tool="pen"]').click();
+const arrowPts = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[1].points);
+const mid = toScreen((arrowPts[0].x + arrowPts[1].x) / 2, (arrowPts[0].y + arrowPts[1].y) / 2);
+const axBefore = arrowPts[0].x;
+await editor.keyboard.down('Space');
+await editor.waitForTimeout(150);
+await editor.mouse.move(mid.x, mid.y);
+await editor.mouse.down();
+await editor.mouse.move(mid.x + 40, mid.y + 30, { steps: 5 });
+await editor.mouse.up();
+await editor.keyboard.up('Space');
+await editor.waitForTimeout(500);
+const axAfter = (await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[1].points))[0].x;
+const expectedAx = (40 * geom.dpr) / (geom.s * geom.iw);
+check('Space-drag moves annotation without switching tools',
+  Math.abs((axAfter - axBefore) - expectedAx) < Math.max(expectedAx * 0.25, 0.005),
+  `dx=${(axAfter - axBefore).toFixed(4)} expected≈${expectedAx.toFixed(4)}`);
+const toolAfterSpace = await editor.evaluate(() => document.querySelector('#toolbar .tool.active')?.dataset.tool);
+check('releasing Space returns to the previous tool', toolAfterSpace === 'pen', toolAfterSpace);
 
 await editor.fill('#comment-input', 'The broken button does nothing when clicked.');
 await editor.click('#add-comment');

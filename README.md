@@ -44,7 +44,8 @@ then reload any tabs where you're testing.
    **📜 Full page**. (The popup closes instantly so you can start selecting.)
 2. The editor opens with your screenshot — draw with pen, arrow, box,
    highlight, or typed text, and add comments.
-3. Drag any annotation to reposition it (select tool); undo mistakes.
+3. Drag any annotation to reposition it (select tool, or just hold **Space**
+   from any tool); undo mistakes with Ctrl+Z. Tool shortcuts: V P A R H T.
 4. Capture again anytime; each screenshot joins the session.
 5. **📄 Export PDF** → choose whether to include clean originals → download.
 6. Optionally clear the session after export, or keep building on it.
