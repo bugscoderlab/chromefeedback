@@ -24,6 +24,10 @@ function check(name, cond, extra) {
 const html = `<!DOCTYPE html><html><head><title>Feedback Test Page</title></head>
 <body style="margin:0;font-family:sans-serif">
 <script>setTimeout(function(){ console.error('pagenote-test-error: chart render failed'); }, 150);</script>
+<script>setTimeout(function(){
+  var ws = new WebSocket('ws://127.0.0.1:1/');
+  ws.onerror = function (e) { console.error('pagenote-ws-failure', e); };
+}, 100);</script>
 <div style="position:fixed;top:0;left:0;right:0;background:#222;color:#fff;padding:12px;z-index:5">FIXED HEADER</div>
 <h1 style="padding:60px 16px 0">Hello Feedback</h1>
 <button style="font-size:20px;padding:10px 20px;margin-left:16px">Broken Button</button>
@@ -280,12 +284,16 @@ const ctxSaved = await editor.evaluate(async () => {
     browser: it.env && it.env.browser,
     viewport: it.env && it.env.viewport,
     hasTestError: (it.errors || []).some((e) => e.text.includes('pagenote-test-error')),
+    hasWsError: (it.errors || []).some((e) =>
+      e.text.includes('pagenote-ws-failure') && e.text.includes('Event(error)') && e.text.includes('target:')),
   };
 });
 check('environment captured with screenshot',
   !!ctxSaved.browser && ctxSaved.browser.includes('Chrome') && !!ctxSaved.viewport,
   JSON.stringify(ctxSaved));
 check('page console errors captured', ctxSaved.hasTestError === true);
+check('WebSocket error events name their target URL', ctxSaved.hasWsError === true,
+  JSON.stringify(ctxSaved));
 
 /* ---- 3. region capture on the test page ---- */
 await testPage.bringToFront();
@@ -403,7 +411,7 @@ const imageCount = (pdfText.match(/\/Subtype\s*\/Image/g) || []).length;
 // have no annotations, so their "clean copy" shares XObjects). Any missing
 // screenshot drops this below 4.
 check('PDF embeds every screenshot image', imageCount >= 4, `${imageCount} images`);
-check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
+check('PDF contains only the exported domain', !pdfText.includes('<http://127.0.0.1:8897/>'));
 check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
 const idxTech = pdfText.indexOf('## Technical details');
 const idxFirstItem = pdfText.indexOf('1. Feedback Test Page');

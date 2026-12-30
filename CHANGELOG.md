@@ -4,6 +4,13 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.12.1 — 2026-12-30
+
+### Fixed
+- Event arguments now include their target: WebSocket/XHR errors read
+  `Event(error) (target: wss://…)` instead of stopping at `Event(error)`,
+  so webpack-dev-server connection failures point at the failing URL.
+
 ## 1.12.0 — 2026-12-30
 
 ### Changed

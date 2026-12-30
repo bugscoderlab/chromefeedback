@@ -11,9 +11,15 @@
     if (arg instanceof Error) return arg.message + (arg.stack ? ` | ${arg.stack.split('\n')[1] || ''}` : '');
     if (arg && typeof arg === 'object') {
       if (typeof Event !== 'undefined' && arg instanceof Event) {
+        // WebSocket/XHR 'error' Events carry no message — the target does.
         let s = `Event(${arg.type || '?'})`;
-        if (arg.message) s += `: ${arg.message}`;
-        if (arg.reason) s += ` reason: ${fmt(arg.reason)}`;
+        try {
+          if (arg.message) s += `: ${arg.message}`;
+          if (arg.reason) s += ` reason: ${fmt(arg.reason)}`;
+          const t = arg.target;
+          if (t && t.url) s += ` (target: ${t.url})`;
+          else if (t && t.tagName) s += ` (target: <${t.tagName.toLowerCase()}>)`;
+        } catch { /* locked-down property access — keep what we have */ }
         return s;
       }
       try { return JSON.stringify(arg); } catch { return String(arg); }
