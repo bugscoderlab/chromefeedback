@@ -185,7 +185,7 @@ button.danger { color: #b91c1c; }
 #comments li .row { display: flex; gap: 6px; margin-top: 5px; }
 #comments li .row button { padding: 2px 8px; font-size: 12px; }
 
-#comment-input {
+#comment-input, #site-note {
   width: 100%;
   font: inherit;
   border: 1px solid #d1d5db;

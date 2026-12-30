@@ -4,6 +4,12 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.6.1 — 2026-12-30
+
+### Fixed
+- Site note textarea now spans the full sidebar width (it was using the
+  browser default size).
+
 ## 1.6.0 — 2026-12-30
 
 ### Added
