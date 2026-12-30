@@ -797,7 +797,7 @@
       });
       if (clearIt) {
         for (const item of sessionItems) await CFDB.del(item.id);
-        await CFDB.delMeta(state.domain).catch(() => {});
+        await CFDB.delMeta(state.domain).catch((e) => showErrorBanner('Could not clear the site note: ' + e));
         await loadItems();
       }
     } catch (err) {
@@ -825,7 +825,7 @@
     });
     if (!ok) return;
     for (const item of sessionItems) await CFDB.del(item.id);
-    await CFDB.delMeta(state.domain).catch(() => {});
+    await CFDB.delMeta(state.domain).catch((e) => showErrorBanner('Could not clear the site note: ' + e));
     await loadItems();
   });
 

@@ -67,6 +67,12 @@ for (let i = 0; i < 16; i++) {
 }
 console.log('extension id (derived):', extId);
 
+context.on('page', (p) => {
+  if (p.url().startsWith('http')) {
+    p.on('pageerror', (e) => console.log('[testpage error]', e.message));
+  }
+});
+
 const testPage = await context.newPage();
 await testPage.goto('http://localhost:8899/');
 await testPage.waitForTimeout(500);
@@ -418,9 +424,12 @@ check('editor opens from the popup without capturing', true);
 await editor2.locator('#new-session').click();
 await editor2.waitForTimeout(300);
 await editor2.locator('#modal-ok').click(); // confirm
-// localhost is emptied, so the editor switches to the other domain's
-// remaining screenshot — the point is localhost's data is gone.
-await editor2.waitForFunction(async () => !(await CFDB.getMeta('localhost')), null, { timeout: 5000 }).catch(() => {});
+// Wait for the handler to fully finish: emptying localhost makes the
+// editor switch the domain selector to the other site's session. Reading
+// the meta any earlier races the (correct, but not instant) delete loop.
+await editor2.waitForFunction(
+  () => document.querySelector('#domain-select') && document.querySelector('#domain-select').value !== 'localhost',
+  null, { timeout: 15000 }).catch(() => {});
 const metaAfter = await editor2.evaluate(async () => await CFDB.getMeta('localhost'));
 check('new session clears the domain\'s site note',
   metaAfter === undefined || metaAfter === null,
