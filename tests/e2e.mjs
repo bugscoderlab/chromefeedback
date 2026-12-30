@@ -396,6 +396,11 @@ const pdfText = readFileSync(PDF_PATH).toString('latin1');
 const pageCount = (pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length;
 check('PDF pages: summary + one page per screenshot (+ clean copies)',
   pageCount >= 6, `${pageCount} pages`);
+const imageCount = (pdfText.match(/\/Subtype\s*\/Image/g) || []).length;
+// 6 placements but 4 unique: jsPDF dedupes identical images (items 2 and 3
+// have no annotations, so their "clean copy" shares XObjects). Any missing
+// screenshot drops this below 4.
+check('PDF embeds every screenshot image', imageCount >= 4, `${imageCount} images`);
 check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
 check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
 check('PDF is markdown-structured for AI extraction',

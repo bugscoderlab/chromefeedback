@@ -278,6 +278,10 @@
           doc.text(lines, cx, y + 7, { lineHeightFactor: 1.4 });
           y += h + 4;
         }
+      } else {
+        // landscape (or large square): full-width image, comments below
+        addImagePages(annotated, meta, measureComments(item));
+        addComments(item);
       }
 
       if (opts && opts.includeClean) {
