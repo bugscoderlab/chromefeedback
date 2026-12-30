@@ -632,6 +632,21 @@
     const item = currentItem();
     document.getElementById('meta-url').textContent = item ? 'URL: ' + item.url : '';
     document.getElementById('meta-title').textContent = item ? 'Title: ' + item.title : '';
+    const tech = document.getElementById('meta-tech');
+    const errs = document.getElementById('meta-errors');
+    errs.innerHTML = '';
+    if (item && item.env) {
+      const e = item.env;
+      tech.textContent = `${e.browser} · ${e.os} · ${e.viewport} @${e.dpr}x` +
+        (item.errors && item.errors.length ? ` · ${item.errors.length} page error(s)` : '');
+      for (const er of (item.errors || []).slice(0, 5)) {
+        const li = document.createElement('li');
+        li.textContent = `${er.kind}: ${er.text}`;
+        errs.appendChild(li);
+      }
+    } else {
+      tech.textContent = '';
+    }
   }
 
   /* -------------------------------------------------- comments */

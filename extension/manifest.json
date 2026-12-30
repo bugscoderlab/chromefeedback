@@ -1,13 +1,20 @@
 {
   "manifest_version": 3,
   "name": "PageNote",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Capture website screenshots, annotate them with drawings and comments, and export everything as a PDF for your issue tracker or AI agent.",
   "permissions": ["activeTab", "scripting", "tabs", "downloads"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/context-collector.js"],
+      "run_at": "document_start"
+    }
+  ],
   "action": {
     "default_popup": "popup/popup.html",
     "default_title": "PageNote",
@@ -32,5 +39,11 @@
       },
       "description": "Open the PageNote editor (your screenshot list)"
     }
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["content/page-hook.js"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ]
 }

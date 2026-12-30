@@ -203,6 +203,20 @@ button.danger { color: #b91c1c; }
   color: #4b5563;
 }
 
+#meta-tech {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+#meta-errors {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 11px;
+  color: #b91c1c;
+  word-break: break-all;
+}
+
 /* ---------- modal ---------- */
 
 #modal-backdrop {

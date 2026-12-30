@@ -100,7 +100,7 @@
   }
 
   /** Create a new session item. `image` is a Blob or dataURL string. */
-  async function createItem({ url, title, image }) {
+  async function createItem({ url, title, image, env, errors }) {
     const blob = typeof image === 'string' ? dataUrlToBlob(image) : image;
     const item = {
       id: crypto.randomUUID(),
@@ -109,6 +109,8 @@
       title: title || '',
       domain: domainOf(url),
       image: blob,
+      env: env || null,
+      errors: Array.isArray(errors) ? errors : [],
       annotations: [],
       comments: [],
     };

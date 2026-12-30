@@ -23,6 +23,7 @@ function check(name, cond, extra) {
 /* ---- serve a tall test page with a fixed header ---- */
 const html = `<!DOCTYPE html><html><head><title>Feedback Test Page</title></head>
 <body style="margin:0;font-family:sans-serif">
+<script>setTimeout(function(){ console.error('pagenote-test-error: chart render failed'); }, 150);</script>
 <div style="position:fixed;top:0;left:0;right:0;background:#222;color:#fff;padding:12px;z-index:5">FIXED HEADER</div>
 <h1 style="padding:60px 16px 0">Hello Feedback</h1>
 <button style="font-size:20px;padding:10px 20px;margin-left:16px">Broken Button</button>
@@ -266,6 +267,20 @@ check('comment persisted', saved.comments === 1);
 check('url captured', saved.url === 'http://localhost:8899/', saved.url);
 check('title captured', saved.title === 'Feedback Test Page', saved.title);
 
+/* ---- 2d. auto-captured technical context ---- */
+const ctxSaved = await editor.evaluate(async () => {
+  const it = (await CFDB.getAll())[0];
+  return {
+    browser: it.env && it.env.browser,
+    viewport: it.env && it.env.viewport,
+    hasTestError: (it.errors || []).some((e) => e.text.includes('pagenote-test-error')),
+  };
+});
+check('environment captured with screenshot',
+  !!ctxSaved.browser && ctxSaved.browser.includes('Chrome') && !!ctxSaved.viewport,
+  JSON.stringify(ctxSaved));
+check('page console errors captured', ctxSaved.hasTestError === true);
+
 /* ---- 3. region capture on the test page ---- */
 await testPage.bringToFront();
 await popup.locator('#btn-region').evaluate((b) => b.click());
@@ -376,6 +391,8 @@ const pageCount = (pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length;
 check('PDF has many pages (summary + slices + clean copies)', pageCount >= 6, `${pageCount} pages`);
 check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
 check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
+check('PDF carries technical details and console errors',
+  pdfText.includes('Technical details') && pdfText.includes('pagenote-test-error'));
 
 /* ---- 6. keep session on "No", then verify persistence across reload ---- */
 await editor.locator('#modal-cancel').click(); // "No, keep it"

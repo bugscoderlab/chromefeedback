@@ -53,13 +53,23 @@ async function inject(tabId, file) {
   await chrome.scripting.executeScript({ target: { tabId }, files: [file] });
 }
 
+/** Ask the tab's collector for environment info + buffered page errors. */
+async function collectContext(tabId) {
+  try {
+    const resp = await sendToTab(tabId, { type: 'cf-collect-context' });
+    if (resp && resp.env) return resp;
+  } catch { /* collector not there (file://, PDF viewer…) — fine */ }
+  return { env: null, errors: [] };
+}
+
 /* -------------------------------------------------- capture flows */
 
 async function captureVisibleFlow() {
   const tab = await activeTab();
   await rejectOwnPage(tab);
   const dataUrl = await captureVisible(tab.windowId);
-  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: dataUrl });
+  const ctx = await collectContext(tab.id);
+  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: dataUrl, env: ctx.env, errors: ctx.errors });
   await openEditor(item.id);
 }
 
@@ -75,7 +85,8 @@ async function captureRegionFlow() {
   if (!cropped || !cropped.dataUrl) {
     throw new Error('Region crop failed: ' + ((cropped && cropped.error) || 'no result'));
   }
-  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: cropped.dataUrl });
+  const ctx = await collectContext(tab.id);
+  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: cropped.dataUrl, env: ctx.env, errors: ctx.errors });
   await openEditor(item.id);
 }
 
@@ -87,7 +98,8 @@ async function captureFullPageFlow() {
   if (!result || !result.dataUrl) {
     throw new Error('Full-page capture failed: ' + ((result && result.error) || 'no result'));
   }
-  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: result.dataUrl });
+  const ctx = await collectContext(tab.id);
+  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: result.dataUrl, env: ctx.env, errors: ctx.errors });
   await openEditor(item.id);
 }
 

@@ -157,6 +157,30 @@
       y += blockH + 2;
     }
 
+    function addTechnical(item) {
+      const hasErrors = item.errors && item.errors.length;
+      if (!item.env && !hasErrors) return;
+      if (y + 16 > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(pageMeta[pageMeta.length - 1]);
+      doc.setFontSize(8);
+      doc.setTextColor(140);
+      if (item.env) {
+        const e = item.env;
+        doc.text(doc.splitTextToSize(
+          `Technical details: ${e.browser} · ${e.os} · viewport ${e.viewport} @${e.dpr}x · ${e.language} · ${new Date(e.capturedAt).toLocaleString()}`,
+          CONTENT_W), MARGIN, y + 4);
+        y += 6;
+      }
+      if (hasErrors) {
+        doc.setTextColor(190, 40, 40);
+        const lines = [];
+        item.errors.slice(0, 8).forEach((er, i) => lines.push(`${i + 1}. [${er.kind}] ${er.text}`));
+        const wrapped = doc.splitTextToSize(lines.join('\n'), CONTENT_W);
+        doc.text(wrapped, MARGIN, y + 4);
+        y += wrapped.length * 3.6 + 4;
+        doc.setTextColor(0);
+      }
+    }
+
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const meta = { url: item.url, title: item.title };
@@ -175,6 +199,7 @@
       const annotated = await renderCanvas(item, true);
       addImagePages(annotated, meta);
       addComments(item);
+      addTechnical(item);
 
       if (opts && opts.includeClean) {
         addPage(meta);

@@ -4,6 +4,17 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.8.0 — 2026-12-30
+
+### Added
+- **Automatic technical context for developers** — every screenshot now
+  carries browser + version, OS, viewport size, language, and capture
+  time, plus any page errors (console.error, uncaught exceptions,
+  unhandled rejections) seen since the page loaded. Reporters do nothing
+  extra; the details sit quietly in the sidebar and appear in a compact
+  "Technical details" block on each PDF page. Collected locally by an
+  always-on content script; strict-CSP pages degrade gracefully.
+
 ## 1.7.0 — 2026-12-30
 
 ### Added

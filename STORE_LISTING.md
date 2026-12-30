@@ -40,6 +40,8 @@ Screenshots are in `store-assets/` (1280×800 each, as required).
 >   and resizable
 > • Multiple comments per screenshot, editable any time
 > • Sessions persist across browser restarts, scoped per website (stored locally only)
+> • Each screenshot automatically carries browser, OS, screen size and page
+>   errors — developers can reproduce the bug without asking
 > • Export to PDF with summary page, page URLs, and optional clean copies
 >
 > Privacy: everything stays in your browser. No accounts, no tracking,
@@ -53,7 +55,9 @@ chooses, lets the user annotate them, and exports the result as a PDF.
 **Permission justification:**
 
 - `activeTab`, `scripting`, `<all_urls>` — required to capture and
-  scroll-stitch pages the user explicitly asks to screenshot.
+  scroll-stitch pages the user explicitly asks to screenshot, and to run a
+  small local collector on pages that records page errors (for inclusion
+  in the user's own bug reports). The collector never transmits anything.
 - `tabs` — required to read the captured page's URL and title so the PDF
   can reference exactly which page each comment belongs to.
 - `downloads` — required to save the generated PDF to the user's downloads

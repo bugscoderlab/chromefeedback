@@ -16,6 +16,9 @@ tracker.
   capture.
 - **Comments** — write plain-text comments per screenshot; they're what your
   AI agent turns into issues.
+- **Automatic technical context** — browser, OS, screen size, and page
+  errors are captured with each screenshot (no setup), so the developer
+  reading your PDF can reproduce bugs. Local only.
 - **Persistent sessions** — screenshots, annotations, and comments survive
   browser restarts (stored locally in IndexedDB; nothing leaves your
   machine). Sessions are scoped per website: each domain has its own queue,
