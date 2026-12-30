@@ -4,6 +4,14 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.12.2 — 2026-12-30
+
+### Fixed
+- **Popup "Export PDF" did nothing when the editor tab was already open**
+  (the request sat in a pending queue that only a freshly booted editor
+  reads). Reused editors are now asked directly — with an ack, and a
+  reload + redelivery fallback for stale editors. e2e covers the path.
+
 ## 1.12.1 — 2026-12-30
 
 ### Fixed

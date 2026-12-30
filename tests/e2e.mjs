@@ -443,6 +443,17 @@ await editor2.waitForURL(/editor\.html/);
 await editor2.waitForFunction(() => document.querySelectorAll('.thumb').length === 3, null, { timeout: 15000 });
 check('editor opens from the popup without capturing', true);
 
+/* ---- 7b. popup Export PDF works with the editor already open ---- */
+await popup.locator('#btn-export').evaluate((b) => b.click());
+await editor2.locator('#opt-clean').waitFor({ timeout: 5000 }); // options modal appeared
+const dl2Promise = editor2.waitForEvent('download', { timeout: 30000 });
+await editor2.locator('#modal-ok').click();
+const dl2 = await dl2Promise;
+await dl2.saveAs('/tmp/opencode/test-feedback-popup.pdf');
+const pdf2Head = readFileSync('/tmp/opencode/test-feedback-popup.pdf').subarray(0, 5).toString();
+check('popup Export PDF triggers export on an open editor', pdf2Head === '%PDF-');
+await editor2.locator('#modal-cancel').click(); // "No, keep it"
+
 /* ---- 8. new session also clears the site note ---- */
 await editor2.locator('#new-session').click();
 await editor2.waitForTimeout(300);

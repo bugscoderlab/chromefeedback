@@ -913,7 +913,11 @@
       sendResponse({ ok: true }); // ack so the background knows we got it
       return false;
     }
-    if (msg.type === 'cf-export-request') runExport();
+    if (msg.type === 'cf-export-request') {
+      runExport();
+      sendResponse({ ok: true }); // ack so the background knows we got it
+      return false;
+    }
     if (msg.type === 'cf-session-cleared') loadItems();
     if (msg.type === 'cf-show-error') showErrorBanner(msg.text);
     return false;

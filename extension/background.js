@@ -155,13 +155,14 @@ async function openEditor(selectId) {
         }
       }
     }
-    return;
+    return false; // reused an existing editor tab
   }
   // New tab: the editor asks for pending work once it has booted
   // (cf-editor-ready), so messages are never lost to a slow page load.
   if (selectId) pendingEditorAction = { type: 'select', id: selectId };
   const created = await chrome.tabs.create({ url });
   editorTabId = created.id;
+  return true; // created a new editor tab
 }
 
 /* -------------------------------------------------- message routing */
@@ -200,10 +201,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendToTab(editorTabId, { type: 'cf-session-cleared' }).catch(() => {});
         }
         return;
-      case 'cf-export-pdf':
-        pendingEditorAction = { type: 'export' };
-        await openEditor(null);
+      case 'cf-export-pdf': {
+        // Reused editor: ask it to export directly (acked — a stale editor
+        // won't ack, in which case reload it and deliver via the boot
+        // handshake). Newly created editor: its boot consumes the pending
+        // action.
+        const created = await openEditor(null);
+        if (!created) {
+          try {
+            await sendToTab(editorTabId, { type: 'cf-export-request' });
+          } catch {
+            pendingEditorAction = { type: 'export' };
+            try {
+              await chrome.tabs.reload(editorTabId);
+            } catch {
+              editorTabId = null;
+            }
+          }
+        } else {
+          pendingEditorAction = { type: 'export' };
+        }
         return;
+      }
       default:
         return;
     }
