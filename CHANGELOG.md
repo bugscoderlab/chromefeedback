@@ -4,6 +4,14 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.11.1 — 2026-12-30
+
+### Changed
+- Item-page layout is aspect-aware: portrait screenshots render in the
+  two-column layout (image left, comments right); landscape screenshots
+  render full-width with comments below; square screenshots use two
+  columns when small and the stacked layout when large.
+
 ## 1.11.0 — 2026-12-30
 
 ### Changed

@@ -239,9 +239,16 @@
       const comments = item.comments || [];
       const availH = PAGE_H - y - FOOTER_RESERVE - 4;
 
+      // Layout by aspect ratio: portrait images sit well next to a comment
+      // column; landscape images deserve full width with comments below;
+      // square images go two-column only when small (big ones gain nothing).
+      const aspect = annotated.height / annotated.width;
+      const isSquare = aspect >= 0.95 && aspect <= 1.05;
+      const useTwoColumn = aspect > 1.05 || (isSquare && annotated.width < 1200);
+
       if (!comments.length) {
         addImagePages(annotated, meta, 0);
-      } else {
+      } else if (useTwoColumn) {
         // two columns: screenshot left, its comments right
         const colGap = 8;
         const commentW = 62;
