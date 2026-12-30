@@ -10,9 +10,10 @@ tracker.
 
 - **Three capture modes** — visible area, drag-a-region, or full page
   (stitched, with a 20-screen safety cap on infinite-scroll sites).
-- **Annotation editor** — pen, arrow, box, and highlighter tools with color
-  and width controls, undo, and select-and-delete. One editor tab, reused
-  for every capture.
+- **Annotation editor** — pen, arrow, box, highlight, and text tools with color
+  and width controls. Every annotation can be dragged to a new position with
+  the select tool, deleted, or undone. One editor tab, reused for every
+  capture.
 - **Comments** — write plain-text comments per screenshot; they're what your
   AI agent turns into issues.
 - **Persistent sessions** — screenshots, annotations, and comments survive
@@ -38,11 +39,13 @@ then reload any tabs where you're testing.
 ## Usage
 
 1. Click the extension icon → **📷 Visible area**, **⬚ Select region**, or
-   **📜 Full page**.
-2. The editor opens with your screenshot — draw on it and add comments.
-3. Capture again anytime; each screenshot joins the session.
-4. **📄 Export PDF** → choose whether to include clean originals → download.
-5. Optionally clear the session after export, or keep building on it.
+   **📜 Full page**. (The popup closes instantly so you can start selecting.)
+2. The editor opens with your screenshot — draw with pen, arrow, box,
+   highlight, or typed text, and add comments.
+3. Drag any annotation to reposition it (select tool); undo mistakes.
+4. Capture again anytime; each screenshot joins the session.
+5. **📄 Export PDF** → choose whether to include clean originals → download.
+6. Optionally clear the session after export, or keep building on it.
 
 ## Repository layout
 

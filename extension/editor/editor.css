@@ -84,6 +84,19 @@ button.danger { color: #b91c1c; }
   pointer-events: none;
 }
 
+.text-input {
+  position: absolute;
+  z-index: 20;
+  font: 15px system-ui, sans-serif;
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid #2563eb;
+  border-radius: 6px;
+  padding: 4px 6px;
+  min-width: 180px;
+  max-width: 420px;
+  resize: both;
+}
+
 /* ---------- sidebar ---------- */
 
 #sidebar {

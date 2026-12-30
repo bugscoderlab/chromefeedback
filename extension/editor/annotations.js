@@ -6,6 +6,16 @@
     return ann.points.map((p) => ({ x: p.x * w, y: p.y * h }));
   }
 
+  /** Estimated pixel bounding box of a text annotation on a w×h image. */
+  function textBoxPx(ann, w, h) {
+    const p = px(ann, w, h)[0];
+    const fontPx = Math.max(8, (ann.fontSize || 0.032) * w);
+    const lines = String(ann.text || '').split('\n');
+    const tw = Math.max(...lines.map((l) => l.length), 1) * fontPx * 0.55;
+    const th = Math.max(lines.length, 1) * fontPx * 1.25;
+    return { x: p.x, y: p.y, w: tw, h: th };
+  }
+
   function draw(ctx, ann, w, h) {
     const pts = px(ann, w, h);
     ctx.save();
@@ -66,11 +76,25 @@
         ctx.fill();
         break;
       }
+      case 'text': {
+        const p = pts[0];
+        const fontPx = Math.max(8, (ann.fontSize || 0.032) * w);
+        ctx.font = `${fontPx}px system-ui, sans-serif`;
+        ctx.textBaseline = 'top';
+        String(ann.text || '').split('\n').forEach((line, i) => {
+          ctx.fillText(line, p.x, p.y + i * fontPx * 1.2);
+        });
+        break;
+      }
     }
     ctx.restore();
   }
 
-  function bounds(ann) {
+  function bounds(ann, w, h) {
+    if (ann.type === 'text') {
+      const b = textBoxPx(ann, w || 1000, h || 1000);
+      return { x: ann.points[0].x, y: ann.points[0].y, w: b.w / (w || 1000), h: b.h / (h || 1000) };
+    }
     const xs = ann.points.map((p) => p.x);
     const ys = ann.points.map((p) => p.y);
     return {
@@ -118,6 +142,10 @@
         const rx = Math.min(a.x, b.x), ry = Math.min(a.y, b.y);
         const rw = Math.abs(b.x - a.x), rh = Math.abs(b.y - a.y);
         return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+      }
+      case 'text': {
+        const b = textBoxPx(ann, w, h);
+        return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
       }
       default:
         return false;

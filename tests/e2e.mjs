@@ -122,12 +122,47 @@ await editor.mouse.down();
 await editor.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.25, { steps: 5 });
 await editor.mouse.up();
 
+/* ---- 2b. text annotation ---- */
+await editor.locator('[data-tool="text"]').click();
+await editor.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.72);
+await editor.locator('.text-input').fill('Chart is broken');
+await editor.locator('.text-input').press('Enter');
+await editor.waitForFunction(async () =>
+  (await CFDB.getAll())[0].annotations.length === 3, null, { timeout: 5000 }).catch(() => {});
+
+/* ---- 2c. move the box annotation with the select tool ---- */
+const geom = await editor.evaluate(async () => {
+  const items = await CFDB.getAll();
+  const bmp = await createImageBitmap(items[0].image);
+  const stage = document.getElementById('stage');
+  const cw = stage.width, ch = stage.height;
+  const scale = Math.min(cw / bmp.width, ch / bmp.height);
+  return { iw: bmp.width, ih: bmp.height, x: (cw - bmp.width * scale) / 2, y: (ch - bmp.height * scale) / 2, s: scale, dpr: devicePixelRatio };
+});
+const ann0 = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points);
+const edgePoint = {
+  x: box.x + (geom.x + ((ann0[0].x + ann0[1].x) / 2) * geom.s * geom.iw) / geom.dpr,
+  y: box.y + (geom.y + Math.min(ann0[0].y, ann0[1].y) * geom.s * geom.ih) / geom.dpr,
+};
+const xBefore = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points[0].x);
+await editor.locator('[data-tool="select"]').click();
+await editor.mouse.move(edgePoint.x, edgePoint.y);
+await editor.mouse.down();
+await editor.mouse.move(edgePoint.x + 60, edgePoint.y + 40, { steps: 6 });
+await editor.mouse.up();
+await editor.waitForTimeout(600);
+const xAfter = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points[0].x);
+const expectedDelta = (60 * geom.dpr) / (geom.s * geom.iw);
+check('annotation moves with select tool',
+  Math.abs((xAfter - xBefore) - expectedDelta) < Math.max(expectedDelta * 0.25, 0.005),
+  `dx=${(xAfter - xBefore).toFixed(4)} expected≈${expectedDelta.toFixed(4)}`);
+
 await editor.fill('#comment-input', 'The broken button does nothing when clicked.');
 await editor.click('#add-comment');
 
 await editor.waitForFunction(async () => {
   const items = await CFDB.getAll();
-  return items.length === 1 && items[0].annotations.length === 2 && items[0].comments.length === 1
+  return items.length === 1 && items[0].annotations.length === 3 && items[0].comments.length === 1
     ? true : false;
 }, null, { timeout: 10000 }).catch(() => {});
 
@@ -141,7 +176,7 @@ const saved = await editor.evaluate(async () => {
     title: items[0] ? items[0].title : '',
   };
 });
-check('annotations persisted', saved.annotations === 2, `${saved.annotations} annotations`);
+check('annotations persisted', saved.annotations === 3, `${saved.annotations} annotations`);
 check('comment persisted', saved.comments === 1);
 check('url captured', saved.url === 'http://localhost:8899/', saved.url);
 check('title captured', saved.title === 'Feedback Test Page', saved.title);

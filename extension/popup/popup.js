@@ -16,10 +16,8 @@ function send(type, extra) {
   });
 }
 
-function busy(on) {
-  for (const id of ['btn-visible', 'btn-region', 'btn-fullpage', 'btn-new', 'btn-export']) {
-    document.getElementById(id).disabled = on;
-  }
+function fireAndForget(type) {
+  chrome.runtime.sendMessage({ type }, () => { void chrome.runtime.lastError; });
 }
 
 async function refreshCount() {
@@ -31,16 +29,10 @@ async function refreshCount() {
 }
 
 async function doCapture(type) {
-  setStatus('');
-  busy(true);
-  setStatus('Capturing…', true);
-  const resp = await send(type);
-  busy(false);
-  if (resp && resp.ok === false) {
-    setStatus('Failed: ' + (resp.error || 'unknown error'));
-  } else {
-    window.close(); // editor tab opens; no need to keep the popup
-  }
+  // Close instantly so the user can start selecting/dragging on the page
+  // without the popup in the way; the background worker does the work.
+  fireAndForget(type);
+  window.close();
 }
 
 document.getElementById('btn-visible').addEventListener('click', () => doCapture('cf-capture-visible'));

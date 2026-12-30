@@ -11,6 +11,7 @@
     color: '#ef4444',
     width: 4,
     inProgress: null,      // annotation being drawn
+    moving: null,          // annotation being dragged with the select tool
     selectedId: null,
     undoStack: [],         // snapshots of annotations, reset per item visit
     imageCache: new Map(), // id → {img, url}
@@ -98,8 +99,8 @@
     if (state.selectedId) {
       const ann = item.annotations.find((a) => a.id === state.selectedId);
       if (ann) {
-        const b = CFAnnotation.bounds(ann);
         const r = state.drawRect;
+        const b = CFAnnotation.bounds(ann, r.w, r.h);
         sctx.save();
         sctx.strokeStyle = '#2563eb';
         sctx.lineWidth = 1.5 * dpr;
@@ -148,11 +149,27 @@
     stage.setPointerCapture(e.pointerId);
     const p = eventPos(e);
 
+    if (state.tool === 'text') {
+      e.preventDefault(); // keep mousedown from moving focus away from the input
+      const rect = stage.getBoundingClientRect();
+      beginTextInput({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      return;
+    }
+
     if (state.tool === 'select') {
       // hit-test topmost (last drawn) first
       const hit = [...item.annotations].reverse()
         .find((a) => CFAnnotation.hitTest(a, p.x - state.drawRect.x, p.y - state.drawRect.y, state.drawRect.w, state.drawRect.h));
       setSelection(hit ? hit.id : null);
+      if (hit) {
+        state.moving = {
+          ann: hit,
+          orig: hit.points.map((pt) => ({ ...pt })),
+          start: toNormalized(p),
+          began: false,
+          moved: false,
+        };
+      }
       return;
     }
 
@@ -169,6 +186,21 @@
   });
 
   stage.addEventListener('pointermove', (e) => {
+    if (state.moving) {
+      const mv = state.moving;
+      const cur = toNormalized(eventPos(e));
+      const dx = cur.x - mv.start.x;
+      const dy = cur.y - mv.start.y;
+      if (!mv.began && (Math.abs(dx) > 0.003 || Math.abs(dy) > 0.003)) {
+        const item = currentItem();
+        if (item) state.undoStack.push(JSON.stringify(item.annotations));
+        mv.began = true;
+      }
+      mv.moved = mv.moved || mv.began;
+      mv.ann.points = mv.orig.map((pt) => ({ x: pt.x + dx, y: pt.y + dy }));
+      render();
+      return;
+    }
     if (!state.inProgress) return;
     const p = toNormalized(eventPos(e));
     const ann = state.inProgress;
@@ -181,6 +213,17 @@
   });
 
   stage.addEventListener('pointerup', async () => {
+    if (state.moving) {
+      const mv = state.moving;
+      state.moving = null;
+      if (mv.began) {
+        await saveCurrent(); // moved — persist new position
+      } else {
+        mv.ann.points = mv.orig; // plain click — restore, no change
+      }
+      render();
+      return;
+    }
     const ann = state.inProgress;
     if (!ann) return;
     state.inProgress = null;
@@ -202,6 +245,49 @@
     state.selectedId = id;
     document.getElementById('delete-ann').disabled = !id;
     render();
+  }
+
+  /** Text tool: show an input box where the user clicked; Enter commits. */
+  function beginTextInput(cssPos) {
+    const wrap = document.getElementById('stage-wrap');
+    const ta = document.createElement('textarea');
+    ta.className = 'text-input';
+    ta.rows = 2;
+    ta.placeholder = 'Type, Enter to place';
+    ta.style.left = cssPos.x + 'px';
+    ta.style.top = cssPos.y + 'px';
+    wrap.appendChild(ta);
+    // Focus after the current event so the mousedown default action (focus
+    // the clicked canvas) can't immediately steal it back.
+    setTimeout(() => ta.focus(), 0);
+    let done = false;
+
+    const commit = async () => {
+      if (done) return;
+      done = true;
+      const text = ta.value.trim();
+      ta.remove();
+      const item = currentItem();
+      if (!text || !item) return render();
+      state.undoStack.push(JSON.stringify(item.annotations));
+      item.annotations.push({
+        id: crypto.randomUUID(),
+        type: 'text',
+        points: [toNormalized({ x: cssPos.x * (window.devicePixelRatio || 1), y: cssPos.y * (window.devicePixelRatio || 1) })],
+        text,
+        color: state.color,
+        fontSize: state.width * 0.008,
+      });
+      await saveCurrent();
+      render();
+    };
+
+    ta.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // keep tool shortcuts from firing while typing
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit(); }
+      if (e.key === 'Escape') { done = true; ta.remove(); }
+    });
+    ta.addEventListener('blur', commit);
   }
 
   async function undo() {
@@ -241,7 +327,7 @@
   document.getElementById('undo').addEventListener('click', undo);
   document.getElementById('delete-ann').addEventListener('click', deleteSelected);
 
-  const KEY_TOOLS = { v: 'select', p: 'pen', a: 'arrow', r: 'rect', h: 'highlight' };
+  const KEY_TOOLS = { v: 'select', p: 'pen', a: 'arrow', r: 'rect', h: 'highlight', t: 'text' };
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
