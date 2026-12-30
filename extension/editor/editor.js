@@ -1,0 +1,488 @@
+/* Editor page: annotation stage, comments, thumbnails, export. */
+(function () {
+  const stage = document.getElementById('stage');
+  const sctx = stage.getContext('2d');
+  const emptyMsg = document.getElementById('empty');
+
+  const state = {
+    items: [],
+    currentId: null,
+    tool: 'pen',
+    color: '#ef4444',
+    width: 4,
+    inProgress: null,      // annotation being drawn
+    selectedId: null,
+    undoStack: [],         // snapshots of annotations, reset per item visit
+    imageCache: new Map(), // id → {img, url}
+    drawRect: { x: 0, y: 0, w: 1, h: 1 },
+    busy: false,
+  };
+
+  /* -------------------------------------------------- data */
+
+  async function loadItems(selectId) {
+    state.items = await CFDB.getAll();
+    // prune cached object URLs for deleted items
+    const ids = new Set(state.items.map((i) => i.id));
+    for (const [id, cached] of state.imageCache) {
+      if (!ids.has(id)) { URL.revokeObjectURL(cached.url); state.imageCache.delete(id); }
+    }
+    renderThumbs();
+    if (selectId && state.items.some((i) => i.id === selectId)) {
+      selectItem(selectId);
+    } else if (state.currentId && state.items.some((i) => i.id === state.currentId)) {
+      selectItem(state.currentId);
+    } else {
+      selectItem(state.items.length ? state.items[0].id : null);
+    }
+  }
+
+  function currentItem() {
+    return state.items.find((i) => i.id === state.currentId) || null;
+  }
+
+  function getImageEntry(item) {
+    if (!state.imageCache.has(item.id)) {
+      const url = URL.createObjectURL(item.image);
+      const img = new Image();
+      img.onload = () => render(); // re-render once decoded
+      img.src = url;
+      state.imageCache.set(item.id, { img, url });
+    }
+    return state.imageCache.get(item.id);
+  }
+
+  async function saveCurrent() {
+    const item = currentItem();
+    if (item) await CFDB.put(item);
+  }
+
+  /* -------------------------------------------------- rendering */
+
+  function resizeStage() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = stage.getBoundingClientRect();
+    stage.width = Math.max(1, Math.round(rect.width * dpr));
+    stage.height = Math.max(1, Math.round(rect.height * dpr));
+    render();
+  }
+
+  function computeDrawRect(imgW, imgH) {
+    const cw = stage.width, ch = stage.height;
+    const scale = Math.min(cw / imgW, ch / imgH);
+    const w = imgW * scale, h = imgH * scale;
+    return { x: (cw - w) / 2, y: (ch - h) / 2, w, h };
+  }
+
+  function render() {
+    const dpr = window.devicePixelRatio || 1;
+    sctx.clearRect(0, 0, stage.width, stage.height);
+    sctx.fillStyle = '#e5e7eb';
+    sctx.fillRect(0, 0, stage.width, stage.height);
+
+    const item = currentItem();
+    emptyMsg.style.display = item ? 'none' : 'flex';
+    if (!item) return;
+
+    const { img } = getImageEntry(item);
+    if (!img.complete || !img.naturalWidth) return; // onload will re-render
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    state.drawRect = computeDrawRect(iw, ih);
+    sctx.drawImage(img, state.drawRect.x, state.drawRect.y, state.drawRect.w, state.drawRect.h);
+
+    for (const ann of item.annotations) {
+      drawAnn(ann);
+    }
+    if (state.inProgress) drawAnn(state.inProgress);
+
+    if (state.selectedId) {
+      const ann = item.annotations.find((a) => a.id === state.selectedId);
+      if (ann) {
+        const b = CFAnnotation.bounds(ann);
+        const r = state.drawRect;
+        sctx.save();
+        sctx.strokeStyle = '#2563eb';
+        sctx.lineWidth = 1.5 * dpr;
+        sctx.setLineDash([6 * dpr, 4 * dpr]);
+        sctx.strokeRect(r.x + b.x * r.w - 4, r.y + b.y * r.h - 4, b.w * r.w + 8, b.h * r.h + 8);
+        sctx.restore();
+      }
+    }
+  }
+
+  function drawAnn(ann) {
+    const r = state.drawRect;
+    sctx.save();
+    sctx.translate(r.x, r.y);
+    CFAnnotation.draw(sctx, ann, r.w, r.h);
+    sctx.restore();
+  }
+
+  /* -------------------------------------------------- tools / drawing */
+
+  function eventPos(e) {
+    const rect = stage.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    return {
+      x: (e.clientX - rect.left) * dpr,
+      y: (e.clientY - rect.top) * dpr,
+    };
+  }
+
+  function toNormalized(p) {
+    const r = state.drawRect;
+    return {
+      x: Math.min(1, Math.max(0, (p.x - r.x) / r.w)),
+      y: Math.min(1, Math.max(0, (p.y - r.y) / r.h)),
+    };
+  }
+
+  function toPixels(p) {
+    const r = state.drawRect;
+    return { x: r.x + p.x * r.w, y: r.y + p.y * r.h };
+  }
+
+  stage.addEventListener('pointerdown', (e) => {
+    const item = currentItem();
+    if (!item || state.busy || e.button !== 0) return;
+    stage.setPointerCapture(e.pointerId);
+    const p = eventPos(e);
+
+    if (state.tool === 'select') {
+      // hit-test topmost (last drawn) first
+      const hit = [...item.annotations].reverse()
+        .find((a) => CFAnnotation.hitTest(a, p.x - state.drawRect.x, p.y - state.drawRect.y, state.drawRect.w, state.drawRect.h));
+      setSelection(hit ? hit.id : null);
+      return;
+    }
+
+    state.undoStack.push(JSON.stringify(item.annotations));
+    const start = toNormalized(p);
+    state.inProgress = {
+      id: crypto.randomUUID(),
+      type: state.tool,
+      points: [start],
+      color: state.tool === 'highlight' ? '#facc15' : state.color,
+      width: state.width,
+    };
+    render();
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (!state.inProgress) return;
+    const p = toNormalized(eventPos(e));
+    const ann = state.inProgress;
+    if (ann.type === 'pen') {
+      ann.points.push(p);
+    } else {
+      ann.points[1] = p;
+    }
+    render();
+  });
+
+  stage.addEventListener('pointerup', async () => {
+    const ann = state.inProgress;
+    if (!ann) return;
+    state.inProgress = null;
+    const item = currentItem();
+    if (!item) return;
+    const tooSmall = ann.type !== 'pen' &&
+      Math.abs(ann.points[0].x - ann.points[1].x) < 0.005 &&
+      Math.abs(ann.points[0].y - ann.points[1].y) < 0.005;
+    if (tooSmall) {
+      state.undoStack.pop(); // accidental click
+    } else {
+      item.annotations.push(ann);
+      await saveCurrent();
+    }
+    render();
+  });
+
+  function setSelection(id) {
+    state.selectedId = id;
+    document.getElementById('delete-ann').disabled = !id;
+    render();
+  }
+
+  async function undo() {
+    const item = currentItem();
+    if (!item || !state.undoStack.length) return;
+    item.annotations = JSON.parse(state.undoStack.pop());
+    setSelection(null);
+    await saveCurrent();
+    render();
+  }
+
+  async function deleteSelected() {
+    const item = currentItem();
+    if (!item || !state.selectedId) return;
+    item.annotations = item.annotations.filter((a) => a.id !== state.selectedId);
+    setSelection(null);
+    await saveCurrent();
+    render();
+  }
+
+  /* -------------------------------------------------- toolbar */
+
+  function setTool(tool) {
+    state.tool = tool;
+    stage.classList.toggle('tool-select', tool === 'select');
+    document.querySelectorAll('#toolbar .tool').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tool === tool);
+    });
+  }
+
+  document.querySelectorAll('#toolbar .tool').forEach((b) => {
+    b.addEventListener('click', () => setTool(b.dataset.tool));
+  });
+
+  document.getElementById('color').addEventListener('input', (e) => { state.color = e.target.value; });
+  document.getElementById('width').addEventListener('input', (e) => { state.width = Number(e.target.value); });
+  document.getElementById('undo').addEventListener('click', undo);
+  document.getElementById('delete-ann').addEventListener('click', deleteSelected);
+
+  const KEY_TOOLS = { v: 'select', p: 'pen', a: 'arrow', r: 'rect', h: 'highlight' };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) { e.preventDefault(); deleteSelected(); return; }
+    const tool = KEY_TOOLS[e.key.toLowerCase()];
+    if (tool && !e.ctrlKey && !e.metaKey) setTool(tool);
+  });
+
+  /* -------------------------------------------------- thumbnails */
+
+  function renderThumbs() {
+    const wrap = document.getElementById('thumbs');
+    wrap.innerHTML = '';
+    state.items.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'thumb' + (item.id === state.currentId ? ' active' : '');
+      const img = document.createElement('img');
+      img.src = getImageEntry(item).url;
+      img.alt = `Screenshot ${idx + 1}`;
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '×';
+      del.title = 'Delete screenshot';
+      del.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!confirm(`Delete screenshot ${idx + 1}?`)) return;
+        await CFDB.del(item.id);
+        if (state.currentId === item.id) state.currentId = null;
+        await loadItems();
+      });
+      div.appendChild(img);
+      div.appendChild(del);
+      div.addEventListener('click', () => selectItem(item.id));
+      wrap.appendChild(div);
+    });
+    const idx = state.items.findIndex((i) => i.id === state.currentId);
+    document.getElementById('item-index').textContent =
+      state.items.length ? `(${idx + 1} of ${state.items.length})` : '';
+  }
+
+  function selectItem(id) {
+    state.currentId = id;
+    state.undoStack = [];
+    setSelection(null);
+    renderThumbs();
+    renderMeta();
+    renderComments();
+    render();
+  }
+
+  function renderMeta() {
+    const item = currentItem();
+    document.getElementById('meta-url').textContent = item ? 'URL: ' + item.url : '';
+    document.getElementById('meta-title').textContent = item ? 'Title: ' + item.title : '';
+  }
+
+  /* -------------------------------------------------- comments */
+
+  function renderComments() {
+    const list = document.getElementById('comments');
+    list.innerHTML = '';
+    const item = currentItem();
+    if (!item) return;
+    item.comments.forEach((c, idx) => {
+      const li = document.createElement('li');
+      const text = document.createElement('div');
+      text.className = 'text';
+      text.textContent = c.text;
+      li.appendChild(text);
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      const edit = document.createElement('button');
+      edit.textContent = 'Edit';
+      edit.addEventListener('click', () => editComment(li, c));
+      const del = document.createElement('button');
+      del.textContent = 'Delete';
+      del.addEventListener('click', async () => {
+        if (!confirm(`Delete comment ${idx + 1}?`)) return;
+        item.comments = item.comments.filter((x) => x.id !== c.id);
+        await saveCurrent();
+        renderComments();
+      });
+      row.appendChild(edit);
+      row.appendChild(del);
+      li.appendChild(row);
+      list.appendChild(li);
+    });
+  }
+
+  function editComment(li, comment) {
+    const item = currentItem();
+    const area = document.createElement('textarea');
+    area.rows = 3;
+    area.value = comment.text;
+    area.style.cssText = 'width:100%;font:inherit;margin-bottom:4px;';
+    const save = document.createElement('button');
+    save.textContent = 'Save';
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    li.innerHTML = '';
+    li.appendChild(area);
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.appendChild(save);
+    row.appendChild(cancel);
+    li.appendChild(row);
+    area.focus();
+
+    cancel.addEventListener('click', renderComments);
+    save.addEventListener('click', async () => {
+      comment.text = area.value.trim();
+      if (!comment.text) return renderComments();
+      await saveCurrent();
+      renderComments();
+    });
+  }
+
+  document.getElementById('add-comment').addEventListener('click', async () => {
+    const item = currentItem();
+    const input = document.getElementById('comment-input');
+    const text = input.value.trim();
+    if (!item || !text) return;
+    item.comments.push({ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() });
+    input.value = '';
+    await saveCurrent();
+    renderComments();
+  });
+
+  /* -------------------------------------------------- modal */
+
+  function showModal({ title, bodyHTML, okText, cancelText }) {
+    return new Promise((resolve) => {
+      const backdrop = document.getElementById('modal-backdrop');
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHTML || '';
+      const okBtn = document.getElementById('modal-ok');
+      const cancelBtn = document.getElementById('modal-cancel');
+      okBtn.textContent = okText || 'OK';
+      cancelBtn.textContent = cancelText || 'Cancel';
+      backdrop.hidden = false;
+
+      function close(result) {
+        backdrop.hidden = true;
+        okBtn.onclick = cancelBtn.onclick = null;
+        backdrop.onclick = null;
+        resolve(result);
+      }
+
+      okBtn.onclick = () => close(true);
+      cancelBtn.onclick = () => close(false);
+      backdrop.onclick = (e) => { if (e.target === backdrop) close(false); };
+    });
+  }
+
+  /* -------------------------------------------------- export & session */
+
+  async function runExport() {
+    if (state.busy) return;
+    if (!state.items.length) {
+      await showModal({
+        title: 'Nothing to export',
+        bodyHTML: '<p>Capture at least one screenshot first.</p>',
+        okText: 'OK',
+        cancelText: 'Close',
+      });
+      return;
+    }
+
+    const ok = await showModal({
+      title: 'Export PDF',
+      bodyHTML:
+        '<p>One PDF will be generated for this feedback session.</p>' +
+        '<label><input type="checkbox" id="opt-clean"> Include clean (unannotated) originals alongside each annotated screenshot</label>',
+      okText: 'Export',
+      cancelText: 'Cancel',
+    });
+    if (!ok) return;
+    // The modal body persists after closing, so the checkbox is still readable.
+    const wantClean = !!(document.getElementById('opt-clean') || {}).checked;
+
+    state.busy = true;
+    try {
+      await CFExport.exportPdf(state.items, { includeClean: wantClean });
+      const clearIt = await showModal({
+        title: 'Session exported',
+        bodyHTML: '<p>The PDF has been downloaded. Do you want to clear this feedback session?</p>',
+        okText: 'Yes, clear it',
+        cancelText: 'No, keep it',
+      });
+      if (clearIt) {
+        await CFDB.clear();
+        await loadItems();
+      }
+    } catch (err) {
+      await showModal({
+        title: 'Export failed',
+        bodyHTML: `<p>${String((err && err.message) || err)}</p>`,
+        okText: 'OK',
+        cancelText: 'Close',
+      });
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  document.getElementById('export').addEventListener('click', runExport);
+
+  document.getElementById('new-session').addEventListener('click', async () => {
+    const ok = await showModal({
+      title: 'Start a new session?',
+      bodyHTML: '<p>This deletes all screenshots, annotations, and comments in the current session.</p>',
+      okText: 'Delete everything',
+      cancelText: 'Cancel',
+    });
+    if (!ok) return;
+    await CFDB.clear();
+    await loadItems();
+  });
+
+  /* -------------------------------------------------- background messages */
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (!msg || typeof msg.type !== 'string') return;
+    if (msg.type === 'cf-select-item') loadItems(msg.id);
+    if (msg.type === 'cf-export-request') runExport();
+    if (msg.type === 'cf-session-cleared') loadItems();
+  });
+
+  /* -------------------------------------------------- boot */
+
+  window.addEventListener('resize', resizeStage);
+  setTool('pen');
+  resizeStage();
+  loadItems();
+
+  // Ask the background worker for anything queued for us (e.g. the
+  // screenshot to select, or an export request that opened this tab).
+  chrome.runtime.sendMessage({ type: 'cf-editor-ready' }, (resp) => {
+    const action = resp || {};
+    if (action.type === 'select' && action.id) loadItems(action.id);
+    if (action.type === 'export') runExport();
+  });
+})();

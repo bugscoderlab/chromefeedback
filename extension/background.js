@@ -1,0 +1,162 @@
+/* Background service worker: capture orchestration, session storage,
+ * and editor-tab management for the Chrome Feedback extension. */
+importScripts('db.js');
+
+let editorTabId = null;
+let pendingEditorAction = null; // {type:'select', id} | {type:'export'} — delivered when the editor boots
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (tabId === editorTabId) editorTabId = null;
+});
+
+/* -------------------------------------------------- capture helpers */
+
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) throw new Error('No active tab');
+  return tab;
+}
+
+async function captureVisible(windowId) {
+  return chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+}
+
+function sendToTab(tabId, message) {
+  return new Promise((resolve, reject) => {
+    chrome.tabs.sendMessage(tabId, message, (resp) => {
+      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+      else resolve(resp);
+    });
+  });
+}
+
+async function inject(tabId, file) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: [file] });
+}
+
+/* -------------------------------------------------- capture flows */
+
+async function captureVisibleFlow() {
+  const tab = await activeTab();
+  const dataUrl = await captureVisible(tab.windowId);
+  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: dataUrl });
+  await openEditor(item.id);
+}
+
+async function captureRegionFlow() {
+  const tab = await activeTab();
+  await inject(tab.id, 'content/select-region.js');
+  const rect = await sendToTab(tab.id, { type: 'cf-begin-region-select' });
+  const shot = await captureVisible(tab.windowId);
+  // Hand the shot back to the same content script to crop it on a canvas
+  // (service workers have no DOM/canvas).
+  const cropped = await sendToTab(tab.id, { type: 'cf-crop', dataUrl: shot, rect });
+  if (!cropped || !cropped.dataUrl) {
+    throw new Error('Region crop failed: ' + ((cropped && cropped.error) || 'no result'));
+  }
+  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: cropped.dataUrl });
+  await openEditor(item.id);
+}
+
+async function captureFullPageFlow() {
+  const tab = await activeTab();
+  await inject(tab.id, 'content/capture-fullpage.js');
+  const result = await sendToTab(tab.id, { type: 'cf-begin-fullpage-capture' });
+  if (!result || !result.dataUrl) {
+    throw new Error('Full-page capture failed: ' + ((result && result.error) || 'no result'));
+  }
+  const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: result.dataUrl });
+  await openEditor(item.id);
+}
+
+/* The content script stitches the page itself; it asks us for each slice. */
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg && msg.type === 'cf-capture-slice') {
+    captureVisible(sender.tab.windowId)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ error: String(err) }));
+    return true; // async response
+  }
+  return false;
+});
+
+/* -------------------------------------------------- editor tab */
+
+async function findEditorTab() {
+  const url = chrome.runtime.getURL('editor/editor.html');
+  const tabs = await chrome.tabs.query({ url });
+  return tabs[0] || null;
+}
+
+async function openEditor(selectId) {
+  const url = chrome.runtime.getURL('editor/editor.html');
+  // In-memory id is only a fast path: service workers restart and lose
+  // variables, so always fall back to finding the tab by its URL.
+  let tab = null;
+  if (editorTabId !== null) {
+    try {
+      tab = await chrome.tabs.get(editorTabId);
+    } catch {
+      editorTabId = null;
+    }
+  }
+  if (!tab) {
+    tab = await findEditorTab();
+    editorTabId = tab ? tab.id : null;
+  }
+  if (tab) {
+    await chrome.tabs.update(tab.id, { active: true });
+    if (selectId) await sendToTab(tab.id, { type: 'cf-select-item', id: selectId });
+    return;
+  }
+  // New tab: the editor asks for pending work once it has booted
+  // (cf-editor-ready), so messages are never lost to a slow page load.
+  if (selectId) pendingEditorAction = { type: 'select', id: selectId };
+  const created = await chrome.tabs.create({ url });
+  editorTabId = created.id;
+}
+
+/* -------------------------------------------------- message routing */
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('cf-')) return false;
+  if (msg.type === 'cf-capture-slice') return false; // handled by the listener above
+
+  (async () => {
+    switch (msg.type) {
+      case 'cf-capture-visible':
+        return captureVisibleFlow();
+      case 'cf-capture-region':
+        return captureRegionFlow();
+      case 'cf-capture-fullpage':
+        return captureFullPageFlow();
+      case 'cf-editor-ready': {
+        const action = pendingEditorAction;
+        pendingEditorAction = null;
+        return action || {};
+      }
+      case 'cf-count':
+        return { count: await CFDB.count() };
+      case 'cf-open-editor':
+        return openEditor(msg.id || null);
+      case 'cf-new-session':
+        await CFDB.clear();
+        if (editorTabId !== null) {
+          sendToTab(editorTabId, { type: 'cf-session-cleared' }).catch(() => {});
+        }
+        return;
+      case 'cf-export-pdf':
+        pendingEditorAction = { type: 'export' };
+        await openEditor(null);
+        return;
+      default:
+        return;
+    }
+  })()
+    .then((result) => {
+      const extra = result && typeof result === 'object' ? result : {};
+      sendResponse({ ok: true, ...extra });
+    })
+    .catch((err) => sendResponse({ ok: false, error: String((err && err.message) || err) }));
+  return true; // async response
+});

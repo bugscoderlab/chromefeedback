@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Chrome Feedback — Editor</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <div id="toolbar">
+    <span class="brand">✏️ Chrome Feedback</span>
+    <span class="sep"></span>
+    <button class="tool" data-tool="select" title="Select / delete annotation (V)">⬚ Select</button>
+    <button class="tool" data-tool="pen" title="Freehand pen (P)">✏️ Pen</button>
+    <button class="tool" data-tool="arrow" title="Arrow (A)">➡ Arrow</button>
+    <button class="tool" data-tool="rect" title="Box (R)">▭ Box</button>
+    <button class="tool" data-tool="highlight" title="Highlight (H)">🖍 Highlight</button>
+    <span class="sep"></span>
+    <label class="field">Color <input type="color" id="color" value="#ef4444"></label>
+    <label class="field">Width <input type="range" id="width" min="2" max="12" value="4"></label>
+    <button id="undo" title="Undo (Ctrl+Z)">↩ Undo</button>
+    <button id="delete-ann" disabled>🗑 Delete</button>
+    <span class="spacer"></span>
+    <button id="export">📄 Export PDF</button>
+    <button id="new-session" class="danger">🗑 New Session</button>
+  </div>
+
+  <div id="main">
+    <div id="stage-wrap">
+      <canvas id="stage"></canvas>
+      <p id="empty">No screenshot selected. Capture one from the extension popup.</p>
+    </div>
+    <aside id="sidebar">
+      <section>
+        <h2>Screenshots <span id="item-index"></span></h2>
+        <div id="thumbs"></div>
+      </section>
+      <section id="comments-section">
+        <h2>Comments</h2>
+        <ul id="comments"></ul>
+        <textarea id="comment-input" rows="3" placeholder="Write a comment for the AI agent…"></textarea>
+        <button id="add-comment">Add comment</button>
+      </section>
+      <section id="meta-section">
+        <h2>Page</h2>
+        <p id="meta-url"></p>
+        <p id="meta-title"></p>
+      </section>
+    </aside>
+  </div>
+
+  <div id="modal-backdrop" hidden>
+    <div id="modal" role="dialog" aria-modal="true">
+      <h3 id="modal-title"></h3>
+      <div id="modal-body"></div>
+      <div id="modal-actions">
+        <button id="modal-cancel"></button>
+        <button id="modal-ok" class="primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../lib/jspdf.umd.min.js"></script>
+  <script src="../db.js"></script>
+  <script src="annotations.js"></script>
+  <script src="export.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

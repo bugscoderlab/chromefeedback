@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Chrome Feedback</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon32.png" alt="" width="20" height="20">
+    <h1>Chrome Feedback</h1>
+  </header>
+
+  <section class="capture">
+    <p class="section-title">Capture screenshot</p>
+    <button id="btn-visible" class="primary">📷 Visible area</button>
+    <button id="btn-region">⬚ Select region</button>
+    <button id="btn-fullpage">📜 Full page</button>
+  </section>
+
+  <section>
+    <p class="section-title">Feedback session</p>
+    <p id="session-count" class="count">0 screenshots</p>
+    <div class="row">
+      <button id="btn-editor">✏️ Open editor</button>
+      <button id="btn-export">📄 Export PDF</button>
+    </div>
+    <button id="btn-new" class="danger">🗑 New session…</button>
+  </section>
+
+  <p id="status" role="status"></p>
+
+  <script src="popup.js"></script>
+</body>
+</html>
