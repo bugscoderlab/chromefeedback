@@ -97,6 +97,23 @@ button.danger { color: #b91c1c; }
   resize: both;
 }
 
+#hint-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  max-width: 90%;
+  background: rgba(17, 24, 39, 0.78);
+  color: #e5e7eb;
+  font: 12px/1.5 system-ui, sans-serif;
+  border-radius: 999px;
+  padding: 5px 14px;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------- sidebar ---------- */
 
 #sidebar {

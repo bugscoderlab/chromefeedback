@@ -4,6 +4,17 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.5.0 — 2026-12-30
+
+### Added
+- **Contextual hint bar** at the bottom of the canvas — a one-line tip that
+  changes with the active tool so gestures (auto-select, corner resize,
+  Space-drag, double-click edit, Enter vs Shift+Enter) are visible without
+  reading docs.
+- **❓ Help button** in the toolbar — a cheatsheet covering the whole
+  workflow (capture → annotate → comment → export), every tool with its
+  shortcut, and the handy gestures.
+
 ## 1.4.0 — 2026-12-30
 
 ### Added

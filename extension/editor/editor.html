@@ -19,6 +19,7 @@
     <label class="field">Color <input type="color" id="color" value="#ef4444"></label>
     <button id="undo" title="Undo (Ctrl+Z)">↩ Undo</button>
     <button id="delete-ann" disabled>🗑 Delete</button>
+    <button id="help" title="Help">❓ Help</button>
     <span class="spacer"></span>
     <button id="export">📄 Export PDF</button>
     <button id="new-session" class="danger">🗑 New Session</button>
@@ -28,6 +29,7 @@
     <div id="stage-wrap">
       <canvas id="stage"></canvas>
       <p id="empty">No screenshot selected. Capture one from the extension popup.</p>
+      <div id="hint-bar"></div>
     </div>
     <aside id="sidebar">
       <section id="domain-section">

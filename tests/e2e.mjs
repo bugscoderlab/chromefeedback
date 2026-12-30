@@ -114,6 +114,16 @@ async function waitThumbs(n, timeoutMs) {
 /* ---- 1. visible capture already triggered above; wait for it ---- */
 check('visible capture lands in editor', await waitThumbs(1, 15000));
 
+/* ---- 1b. discoverability: hint bar + help ---- */
+check('hint bar shows guidance for the active tool',
+  (await editor.locator('#hint-bar').textContent()).includes('draw'));
+await editor.locator('[data-tool="text"]').click();
+check('hint bar follows tool switches',
+  (await editor.locator('#hint-bar').textContent()).includes('Shift+Enter'));
+await editor.locator('#help').click();
+check('help modal opens', (await editor.locator('#modal-title').textContent()).includes('Help'));
+await editor.locator('#modal-cancel').click();
+
 /* ---- 2. annotate: draw a box and an arrow, add a comment ---- */
 const stage = editor.locator('#stage');
 const box = await stage.boundingBox();

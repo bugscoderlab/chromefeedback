@@ -452,6 +452,31 @@
     }, hit);
   });
 
+  async function showHelp() {
+    await showModal({
+      title: 'Help — what you can do in PageNote',
+      bodyHTML:
+        '<style>#modal{width:520px}#modal-body td{padding:2px 8px 2px 0;vertical-align:top}#modal-body b{display:inline-block;min-width:120px}</style>' +
+        '<p><b>Getting feedback out</b></p>' +
+        '<p>1. Capture screenshots with the extension popup (visible area, a region, or the full page).<br>' +
+        '2. Annotate each one and write comments on the right — comments are what your AI agent reads.<br>' +
+        '3. Export PDF. Each website keeps its own session; switch sites with the Website dropdown.</p>' +
+        '<p><b>Tools</b> (click the toolbar or press the key)</p>' +
+        '<p><b>✋ Select (V)</b> click an annotation · drag to move · drag the blue corner to resize · double-click text to edit · Del deletes<br>' +
+        '<b>✏️ Pen (P)</b> drag to draw freehand<br>' +
+        '<b>➡ Arrow (A)</b> drag from start to tip<br>' +
+        '<b>▭ Box (R)</b> drag a rectangle<br>' +
+        '<b>🖍 Highlight (H)</b> drag over text<br>' +
+        '<b>🔤 Text (T)</b> click, type, Enter places it · Shift+Enter = new line</p>' +
+        '<p><b>Handy gestures</b></p>' +
+        '<p>· Drawn shapes are selected automatically — move or resize them immediately, no extra click.<br>' +
+        '· Hold <b>Space</b> in any tool to grab and move things; release to keep drawing.<br>' +
+        '· <b>Ctrl+Z</b> undoes. Everything saves as you go and survives browser restarts.</p>',
+      okText: 'Got it',
+      cancelText: 'Close',
+    });
+  }
+
   async function undo() {
     const item = currentItem();
     if (!item || !state.undoStack.length) return;
@@ -472,12 +497,23 @@
 
   /* -------------------------------------------------- toolbar */
 
+  const TOOL_HINTS = {
+    select: 'Click an annotation to select it · drag to move · drag the blue corner to resize · double-click text to edit · Del deletes · Ctrl+Z undoes',
+    pen: 'Click and drag to draw · after drawing, hold Space to grab and move things',
+    arrow: 'Drag from where the arrow starts to where it should point · it stays selected so you can move or resize it right away',
+    rect: 'Drag to draw a box · it stays selected so you can move it or drag its blue corner to resize',
+    highlight: 'Drag over the text to highlight · it stays selected so you can move or resize it',
+    text: 'Click where the text should go · type · Enter places it · Shift+Enter adds a new line',
+  };
+
   function setTool(tool) {
     state.tool = tool;
     stage.classList.toggle('tool-select', tool === 'select');
     document.querySelectorAll('#toolbar .tool').forEach((b) => {
       b.classList.toggle('active', b.dataset.tool === tool);
     });
+    const hint = document.getElementById('hint-bar');
+    if (hint) hint.textContent = TOOL_HINTS[tool] || '';
   }
 
   document.querySelectorAll('#toolbar .tool').forEach((b) => {
@@ -487,6 +523,7 @@
   document.getElementById('color').addEventListener('input', (e) => { state.color = e.target.value; });
   document.getElementById('undo').addEventListener('click', undo);
   document.getElementById('delete-ann').addEventListener('click', deleteSelected);
+  document.getElementById('help').addEventListener('click', showHelp);
 
   const KEY_TOOLS = { v: 'select', p: 'pen', a: 'arrow', r: 'rect', h: 'highlight', t: 'text' };
   let savedTool = null; // tool to restore when Space is released
