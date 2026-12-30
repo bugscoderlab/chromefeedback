@@ -4,6 +4,18 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.11.0 — 2026-12-30
+
+### Changed
+- **Technical details moved to the first page.** Browser/OS/viewport info
+  appears once per report (it's identical for every shot), and console
+  errors are aggregated across screenshots with counts and the screenshot
+  numbers they came from.
+- **Screenshot pages are two-column when they have comments** — image on
+  the left, its comments in a right-hand column. Pages without comments
+  keep the full-width image. Very long comments fall back to the stacked
+  layout.
+
 ## 1.10.1 — 2026-12-30
 
 ### Changed

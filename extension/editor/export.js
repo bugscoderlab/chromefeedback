@@ -103,6 +103,38 @@
       y += 6 + urlLines.length * 4 + 5;
     });
 
+    /* ---- session-level technical details (shared, first page) ---- */
+
+    const envItem = items.find((i) => i.env);
+    const aggErrors = aggregateErrors(items);
+    if (envItem || aggErrors.length) {
+      const need = measureTechnical(items);
+      if (y + need > PAGE_H - MARGIN - FOOTER_RESERVE) addPage({ summary: true });
+      let cy = y + 4;
+      doc.setFont(undefined, 'bold');
+      doc.setFontSize(11);
+      doc.text('## Technical details', MARGIN, cy);
+      doc.setFont(undefined, 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(90);
+      if (envItem) {
+        const e = envItem.env;
+        const envWrapped = doc.splitTextToSize([
+          `- Browser: ${e.browser}`, `- OS: ${e.os}`, `- Viewport: ${e.viewport} @${e.dpr}x`,
+          `- Language: ${e.language}`, `- Captured: ${new Date(e.capturedAt).toLocaleString()}`,
+        ].join('\n'), CONTENT_W);
+        doc.text(envWrapped, MARGIN, cy + 4, { lineHeightFactor: 1.45 });
+        cy += envWrapped.length * 4.6 + 2;
+      }
+      if (aggErrors.length) {
+        doc.setTextColor(190, 40, 40);
+        const lines = aggErrors.slice(0, 15).map((er, i) => `${i + 1}. ${lineFor(er)}`);
+        doc.text(doc.splitTextToSize(lines.join('\n'), CONTENT_W), MARGIN, cy + 4, { lineHeightFactor: 1.4 });
+        doc.setTextColor(0);
+      }
+      y = cy + 8;
+    }
+
     /* ---------------- screenshot sections ---------------- */
 
     /** Vertical space a comments block will occupy (0 if none). */
@@ -114,25 +146,50 @@
       return 10 + lines * 4.6 + 2;
     }
 
-    /** Vertical space the technical-details block will occupy (0 if none). */
-    function measureTechnical(item) {
-      const hasErrors = item.errors && item.errors.length;
-      if (!item.env && !hasErrors) return 0;
+    /** Vertical space the session-level technical block will occupy. */
+    function measureTechnical(items) {
+      const envItem = items.find((i) => i.env);
+      const errs = aggregateErrors(items);
+      if (!envItem && !errs.length) return 0;
       let envLines = 0;
-      if (item.env) {
-        const e = item.env;
+      if (envItem) {
+        const e = envItem.env;
         envLines = doc.splitTextToSize([
           `- Browser: ${e.browser}`, `- OS: ${e.os}`, `- Viewport: ${e.viewport} @${e.dpr}x`,
           `- Language: ${e.language}`, `- Captured: ${new Date(e.capturedAt).toLocaleString()}`,
         ].join('\n'), CONTENT_W).length;
       }
       let errLines = 0;
-      if (hasErrors) {
-        const lines = [];
-        item.errors.slice(0, 8).forEach((er) => lines.push(`[${er.kind}] ${er.text}`));
-        errLines = doc.splitTextToSize(lines.join('\n'), CONTENT_W).length;
+      if (errs.length) {
+        errLines = doc.splitTextToSize(errs.map((er) => lineFor(er)).join('\n'), CONTENT_W).length;
       }
       return 8 + envLines * 4.6 + (errLines ? 6 + errLines * 4.2 : 0);
+    }
+
+    /** Merge identical errors across screenshots, tracking counts + shots. */
+    function aggregateErrors(items) {
+      const out = [];
+      const index = new Map();
+      items.forEach((item, idx) => {
+        (item.errors || []).forEach((er) => {
+          const key = `${er.kind}\n${er.text}`;
+          const existing = index.get(key);
+          if (existing) {
+            existing.count += er.count || 1;
+            existing.shots.add(idx + 1);
+          } else {
+            const entry = { kind: er.kind, text: er.text, count: er.count || 1, shots: new Set([idx + 1]) };
+            out.push(entry);
+            index.set(key, entry);
+          }
+        });
+      });
+      return out;
+    }
+
+    function lineFor(er) {
+      const shots = [...er.shots].sort((a, b) => a - b).join(', ');
+      return `${er.count > 1 ? `(×${er.count}) ` : ''}[${er.kind}] ${er.text} — screenshot${er.shots.size > 1 ? 's' : ''} ${shots}`;
     }
 
     /** Draw a screenshot scaled to fit this page, leaving `reserve` mm at
@@ -167,45 +224,6 @@
       y += blockH + 2;
     }
 
-    function addTechnical(item) {
-      const hasErrors = item.errors && item.errors.length;
-      if (!item.env && !hasErrors) return;
-      doc.setFontSize(9);
-      const envBullets = item.env ? [
-        `- Browser: ${item.env.browser}`,
-        `- OS: ${item.env.os}`,
-        `- Viewport: ${item.env.viewport} @${item.env.dpr}x`,
-        `- Language: ${item.env.language}`,
-        `- Captured: ${new Date(item.env.capturedAt).toLocaleString()}`,
-      ] : [];
-      const errLines = [];
-      if (hasErrors) {
-        item.errors.slice(0, 8).forEach((er, i) => {
-          errLines.push(`${i + 1}. [${er.kind}] ${er.text}${er.count > 1 ? ` (×${er.count})` : ''}`);
-        });
-      }
-      const envWrapped = envBullets.length ? doc.splitTextToSize(envBullets.join('\n'), CONTENT_W) : [];
-      const errWrapped = errLines.length ? doc.splitTextToSize(errLines.join('\n'), CONTENT_W) : [];
-      const needed = 10 + envWrapped.length * 4.6 + (errWrapped.length ? 8 + errWrapped.length * 4.2 : 0);
-      if (y + needed > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(pageMeta[pageMeta.length - 1]);
-      let cy = y + 5;
-      doc.setFont(undefined, 'bold');
-      doc.text('### Technical details', MARGIN, cy);
-      doc.setFont(undefined, 'normal');
-      doc.setTextColor(90);
-      if (envWrapped.length) {
-        doc.text(envWrapped, MARGIN, cy + 4, { lineHeightFactor: 1.45 });
-        cy += envWrapped.length * 4.6 + 3;
-      }
-      if (errWrapped.length) {
-        doc.setTextColor(190, 40, 40);
-        doc.text(errWrapped, MARGIN, cy + 4, { lineHeightFactor: 1.4 });
-        cy += errWrapped.length * 4.2 + 4;
-        doc.setTextColor(0);
-      }
-      y = cy;
-    }
-
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const meta = { url: item.url, title: item.title };
@@ -218,9 +236,42 @@
       y += 8;
 
       const annotated = await renderCanvas(item, true);
-      addImagePages(annotated, meta, measureComments(item) + measureTechnical(item));
-      addComments(item);
-      addTechnical(item);
+      const comments = item.comments || [];
+      const availH = PAGE_H - y - FOOTER_RESERVE - 4;
+
+      if (!comments.length) {
+        addImagePages(annotated, meta, 0);
+      } else {
+        // two columns: screenshot left, its comments right
+        const colGap = 8;
+        const commentW = 62;
+        const imgW = CONTENT_W - commentW - colGap;
+        const hAtColW = (annotated.height * imgW) / annotated.width;
+        const scale = Math.min(1, availH / hAtColW);
+        const w = imgW * scale;
+        const h = hAtColW * scale;
+        const cx = MARGIN + w + colGap;
+        const cw = CONTENT_W - w - colGap;
+        const lines = [];
+        comments.forEach((c, ci) => {
+          doc.splitTextToSize(c.text, cw - 4)
+            .forEach((line, j) => lines.push(j === 0 ? `${ci + 1}. ${line}` : `   ${line}`));
+        });
+        if (10 + lines.length * 4.4 > availH) {
+          // too tall for the side column — fall back to stacked layout
+          addImagePages(annotated, meta, measureComments(item));
+          addComments(item);
+        } else {
+          doc.addImage(toJpeg(annotated), 'JPEG', MARGIN, y, w, h);
+          doc.setFont(undefined, 'bold');
+          doc.setFontSize(10);
+          doc.text('### Comments', cx, y + 2);
+          doc.setFont(undefined, 'normal');
+          doc.setFontSize(9);
+          doc.text(lines, cx, y + 7, { lineHeightFactor: 1.4 });
+          y += h + 4;
+        }
+      }
 
       if (opts && opts.includeClean) {
         addPage(meta);
