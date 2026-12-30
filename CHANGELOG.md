@@ -4,6 +4,22 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.2.0 — 2026-12-30
+
+### Added
+- **Editable text annotations** — double-click a placed text annotation
+  (select tool) to change what it says.
+- **Resize handle** — a selected annotation shows a blue corner handle;
+  drag it to resize. Boxes/highlights/arrows grow from the opposite corner,
+  pen strokes scale as a whole, and text grows/shrinks by font size.
+
+### Changed
+- Select tool now uses a hand icon (✋) and a grab cursor.
+- Removed the width slider — stroke width is fixed and resizing is done
+  per-annotation with the handle.
+- The text input now explains itself: "Enter to place · Shift+Enter for a
+  new line".
+
 ## 1.1.0 — 2026-12-30
 
 ### Added

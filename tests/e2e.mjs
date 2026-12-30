@@ -130,7 +130,7 @@ await editor.locator('.text-input').press('Enter');
 await editor.waitForFunction(async () =>
   (await CFDB.getAll())[0].annotations.length === 3, null, { timeout: 5000 }).catch(() => {});
 
-/* ---- 2c. move the box annotation with the select tool ---- */
+/* ---- geometry of the stage (for hit-testing on-screen positions) ---- */
 const geom = await editor.evaluate(async () => {
   const items = await CFDB.getAll();
   const bmp = await createImageBitmap(items[0].image);
@@ -139,19 +139,54 @@ const geom = await editor.evaluate(async () => {
   const scale = Math.min(cw / bmp.width, ch / bmp.height);
   return { iw: bmp.width, ih: bmp.height, x: (cw - bmp.width * scale) / 2, y: (ch - bmp.height * scale) / 2, s: scale, dpr: devicePixelRatio };
 });
-const ann0 = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points);
-const edgePoint = {
-  x: box.x + (geom.x + ((ann0[0].x + ann0[1].x) / 2) * geom.s * geom.iw) / geom.dpr,
-  y: box.y + (geom.y + Math.min(ann0[0].y, ann0[1].y) * geom.s * geom.ih) / geom.dpr,
-};
-const xBefore = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points[0].x);
+const toScreen = (nx, ny) => ({
+  x: box.x + (geom.x + nx * geom.s * geom.iw) / geom.dpr,
+  y: box.y + (geom.y + ny * geom.s * geom.ih) / geom.dpr,
+});
+
+/* ---- 2c. edit the text annotation by double-clicking it ---- */
 await editor.locator('[data-tool="select"]').click();
+const textPt = await editor.evaluate(async () =>
+  (await CFDB.getAll())[0].annotations.find((a) => a.type === 'text').points[0]);
+const textScreen = toScreen(textPt.x, textPt.y);
+await editor.mouse.dblclick(textScreen.x + 6, textScreen.y + 6);
+await editor.locator('.text-input').waitFor({ timeout: 5000 });
+await editor.locator('.text-input').fill('Chart still broken after refresh');
+await editor.locator('.text-input').press('Enter');
+await editor.waitForTimeout(500);
+const edited = await editor.evaluate(async () =>
+  (await CFDB.getAll())[0].annotations.find((a) => a.type === 'text').text);
+check('text annotation editable via double-click', edited === 'Chart still broken after refresh', edited);
+
+/* ---- 2d. resize the box via its corner handle ---- */
+const annPts = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points);
+const oldW = Math.abs(annPts[1].x - annPts[0].x);
+const handle = toScreen(Math.max(annPts[0].x, annPts[1].x), Math.max(annPts[0].y, annPts[1].y));
+await editor.mouse.move(handle.x - 8, handle.y - 8); // select the rect (click near, not on, the handle)
+await editor.mouse.down();
+await editor.mouse.up();
+await editor.mouse.move(handle.x, handle.y);          // grab the handle
+await editor.mouse.down();
+await editor.mouse.move(handle.x + 50, handle.y + 40, { steps: 6 });
+await editor.mouse.up();
+await editor.waitForTimeout(500);
+const newPts = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points);
+const newW = Math.abs(newPts[1].x - newPts[0].x);
+const expectedWDelta = (50 * geom.dpr) / (geom.s * geom.iw);
+check('annotation resizes via corner handle',
+  Math.abs((newW - oldW) - expectedWDelta) < Math.max(expectedWDelta * 0.2, 0.005),
+  `width ${oldW.toFixed(3)} -> ${newW.toFixed(3)}, expected +${expectedWDelta.toFixed(3)}`);
+
+/* ---- 2e. move the box annotation with the select tool ---- */
+const annNow = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points);
+const edgePoint = toScreen((annNow[0].x + annNow[1].x) / 2, Math.min(annNow[0].y, annNow[1].y));
+const xBefore = annNow[0].x;
 await editor.mouse.move(edgePoint.x, edgePoint.y);
 await editor.mouse.down();
 await editor.mouse.move(edgePoint.x + 60, edgePoint.y + 40, { steps: 6 });
 await editor.mouse.up();
 await editor.waitForTimeout(600);
-const xAfter = await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points[0].x);
+const xAfter = (await editor.evaluate(async () => (await CFDB.getAll())[0].annotations[0].points))[0].x;
 const expectedDelta = (60 * geom.dpr) / (geom.s * geom.iw);
 check('annotation moves with select tool',
   Math.abs((xAfter - xBefore) - expectedDelta) < Math.max(expectedDelta * 0.25, 0.005),

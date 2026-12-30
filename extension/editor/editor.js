@@ -9,9 +9,9 @@
     currentId: null,
     tool: 'pen',
     color: '#ef4444',
-    width: 4,
     inProgress: null,      // annotation being drawn
     moving: null,          // annotation being dragged with the select tool
+    resizing: null,        // annotation being resized via its corner handle
     selectedId: null,
     undoStack: [],         // snapshots of annotations, reset per item visit
     imageCache: new Map(), // id → {img, url}
@@ -106,6 +106,14 @@
         sctx.lineWidth = 1.5 * dpr;
         sctx.setLineDash([6 * dpr, 4 * dpr]);
         sctx.strokeRect(r.x + b.x * r.w - 4, r.y + b.y * r.h - 4, b.w * r.w + 8, b.h * r.h + 8);
+        // resize handle at the bottom-right corner
+        const hp = handlePosPx(ann);
+        sctx.setLineDash([]);
+        sctx.fillStyle = '#2563eb';
+        sctx.fillRect(hp.x - 5 * dpr, hp.y - 5 * dpr, 10 * dpr, 10 * dpr);
+        sctx.strokeStyle = '#fff';
+        sctx.lineWidth = 1.5 * dpr;
+        sctx.strokeRect(hp.x - 5 * dpr, hp.y - 5 * dpr, 10 * dpr, 10 * dpr);
         sctx.restore();
       }
     }
@@ -143,6 +151,13 @@
     return { x: r.x + p.x * r.w, y: r.y + p.y * r.h };
   }
 
+  /** Bottom-right resize handle of an annotation, in canvas device px. */
+  function handlePosPx(ann) {
+    const r = state.drawRect;
+    const b = CFAnnotation.bounds(ann, r.w, r.h);
+    return { x: r.x + (b.x + b.w) * r.w, y: r.y + (b.y + b.h) * r.h };
+  }
+
   stage.addEventListener('pointerdown', (e) => {
     const item = currentItem();
     if (!item || state.busy || e.button !== 0) return;
@@ -157,7 +172,25 @@
     }
 
     if (state.tool === 'select') {
-      // hit-test topmost (last drawn) first
+      // 1) resize handle of the currently selected annotation?
+      if (state.selectedId) {
+        const sel = item.annotations.find((a) => a.id === state.selectedId);
+        if (sel) {
+          const hp = handlePosPx(sel);
+          if (Math.hypot(p.x - hp.x, p.y - hp.y) <= 12 * (window.devicePixelRatio || 1)) {
+            state.resizing = {
+              ann: sel,
+              orig: sel.points.map((pt) => ({ ...pt })),
+              origFont: sel.fontSize,
+              start: toNormalized(p),
+              began: false,
+            };
+            stage.style.cursor = 'nwse-resize';
+            return;
+          }
+        }
+      }
+      // 2) hit-test topmost (last drawn) first
       const hit = [...item.annotations].reverse()
         .find((a) => CFAnnotation.hitTest(a, p.x - state.drawRect.x, p.y - state.drawRect.y, state.drawRect.w, state.drawRect.h));
       setSelection(hit ? hit.id : null);
@@ -169,6 +202,7 @@
           began: false,
           moved: false,
         };
+        stage.style.cursor = 'grabbing';
       }
       return;
     }
@@ -180,12 +214,41 @@
       type: state.tool,
       points: [start],
       color: state.tool === 'highlight' ? '#facc15' : state.color,
-      width: state.width,
+      width: 4,
     };
     render();
   });
 
   stage.addEventListener('pointermove', (e) => {
+    if (state.resizing) {
+      const rv = state.resizing;
+      const ann = rv.ann;
+      const cur = toNormalized(eventPos(e));
+      if (!rv.began) {
+        const item = currentItem();
+        if (item) state.undoStack.push(JSON.stringify(item.annotations));
+        rv.began = true;
+      }
+      if (ann.type === 'pen') {
+        // scale the whole stroke about its bounding-box top-left
+        const b0 = CFAnnotation.bounds({ type: 'pen', points: rv.orig }, 1, 1);
+        const d0 = Math.hypot(rv.start.x - b0.x, rv.start.y - b0.y);
+        const d1 = Math.hypot(cur.x - b0.x, cur.y - b0.y);
+        const s = d0 > 0.0001 ? Math.min(Math.max(d1 / d0, 0.2), 10) : 1;
+        ann.points = rv.orig.map((pt) => ({ x: b0.x + (pt.x - b0.x) * s, y: b0.y + (pt.y - b0.y) * s }));
+      } else if (ann.type === 'text') {
+        const anchor = rv.orig[0];
+        const d0 = Math.hypot(rv.start.x - anchor.x, rv.start.y - anchor.y);
+        const d1 = Math.hypot(cur.x - anchor.x, cur.y - anchor.y);
+        const s = d0 > 0.0001 ? Math.min(Math.max(d1 / d0, 0.2), 10) : 1;
+        ann.fontSize = rv.origFont * s;
+      } else {
+        // rect / highlight / arrow: opposite corner stays, dragged corner follows
+        ann.points[1] = cur;
+      }
+      render();
+      return;
+    }
     if (state.moving) {
       const mv = state.moving;
       const cur = toNormalized(eventPos(e));
@@ -213,9 +276,18 @@
   });
 
   stage.addEventListener('pointerup', async () => {
+    if (state.resizing) {
+      const rv = state.resizing;
+      state.resizing = null;
+      stage.style.cursor = '';
+      if (rv.began) await saveCurrent();
+      render();
+      return;
+    }
     if (state.moving) {
       const mv = state.moving;
       state.moving = null;
+      stage.style.cursor = '';
       if (mv.began) {
         await saveCurrent(); // moved — persist new position
       } else {
@@ -247,19 +319,21 @@
     render();
   }
 
-  /** Text tool: show an input box where the user clicked; Enter commits. */
-  function beginTextInput(cssPos) {
+  /** Text tool: show an input box where the user clicked; Enter commits.
+   *  Pass `existing` to edit a placed text annotation instead. */
+  function beginTextInput(cssPos, existing) {
     const wrap = document.getElementById('stage-wrap');
     const ta = document.createElement('textarea');
     ta.className = 'text-input';
     ta.rows = 2;
-    ta.placeholder = 'Type, Enter to place';
+    ta.placeholder = 'Type — Enter to place · Shift+Enter for a new line';
+    ta.value = existing ? existing.text : '';
     ta.style.left = cssPos.x + 'px';
     ta.style.top = cssPos.y + 'px';
     wrap.appendChild(ta);
     // Focus after the current event so the mousedown default action (focus
     // the clicked canvas) can't immediately steal it back.
-    setTimeout(() => ta.focus(), 0);
+    setTimeout(() => { ta.focus(); ta.select(); }, 0);
     let done = false;
 
     const commit = async () => {
@@ -268,7 +342,16 @@
       const text = ta.value.trim();
       ta.remove();
       const item = currentItem();
-      if (!text || !item) return render();
+      if (!item) return render();
+      if (existing) {
+        if (text && text !== existing.text) {
+          state.undoStack.push(JSON.stringify(item.annotations));
+          existing.text = text;
+          await saveCurrent();
+        }
+        return render();
+      }
+      if (!text) return render();
       state.undoStack.push(JSON.stringify(item.annotations));
       item.annotations.push({
         id: crypto.randomUUID(),
@@ -276,7 +359,7 @@
         points: [toNormalized({ x: cssPos.x * (window.devicePixelRatio || 1), y: cssPos.y * (window.devicePixelRatio || 1) })],
         text,
         color: state.color,
-        fontSize: state.width * 0.008,
+        fontSize: 0.032,
       });
       await saveCurrent();
       render();
@@ -289,6 +372,22 @@
     });
     ta.addEventListener('blur', commit);
   }
+
+  /** Double-click a placed text annotation (select tool) to edit it. */
+  stage.addEventListener('dblclick', (e) => {
+    const item = currentItem();
+    if (!item || state.tool !== 'select') return;
+    const p = eventPos(e);
+    const hit = [...item.annotations].reverse()
+      .find((a) => a.type === 'text' &&
+        CFAnnotation.hitTest(a, p.x - state.drawRect.x, p.y - state.drawRect.y, state.drawRect.w, state.drawRect.h));
+    if (!hit) return;
+    const dpr = window.devicePixelRatio || 1;
+    beginTextInput({
+      x: (state.drawRect.x + hit.points[0].x * state.drawRect.w) / dpr,
+      y: (state.drawRect.y + hit.points[0].y * state.drawRect.h) / dpr,
+    }, hit);
+  });
 
   async function undo() {
     const item = currentItem();
@@ -323,7 +422,6 @@
   });
 
   document.getElementById('color').addEventListener('input', (e) => { state.color = e.target.value; });
-  document.getElementById('width').addEventListener('input', (e) => { state.width = Number(e.target.value); });
   document.getElementById('undo').addEventListener('click', undo);
   document.getElementById('delete-ann').addEventListener('click', deleteSelected);
 

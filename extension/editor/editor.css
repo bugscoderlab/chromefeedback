@@ -71,7 +71,7 @@ button.danger { color: #b91c1c; }
   cursor: crosshair;
 }
 
-#stage.tool-select { cursor: default; }
+#stage.tool-select { cursor: grab; }
 
 #empty {
   position: absolute;

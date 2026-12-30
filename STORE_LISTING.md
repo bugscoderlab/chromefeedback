@@ -37,6 +37,7 @@ Screenshots are in `store-assets/` (1280×800 each, as required).
 > Features:
 > • Three capture modes: visible area, region select, full-page stitch
 > • Annotation tools: pen, arrow, box, highlight, and text — all draggable
+>   and resizable
 > • Multiple comments per screenshot, editable any time
 > • Sessions persist across browser restarts (stored locally only)
 > • Export to PDF with summary page, page URLs, and optional clean copies
