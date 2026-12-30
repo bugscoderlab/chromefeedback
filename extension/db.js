@@ -4,8 +4,9 @@
  */
 (function () {
   const DB_NAME = 'pagenote';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE = 'screenshots';
+  const META = 'meta'; // per-domain data (site notes), keyed by domain
 
   function openDB() {
     return new Promise((resolve, reject) => {
@@ -14,6 +15,9 @@
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
           db.createObjectStore(STORE, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(META)) {
+          db.createObjectStore(META, { keyPath: 'domain' });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -71,6 +75,21 @@
     return tx(db, 'readwrite', (store) => store.clear());
   }
 
+  async function getMeta(domain) {
+    const db = await openDB();
+    return reqResult(db.transaction(META, 'readonly').objectStore(META).get(domain));
+  }
+
+  async function putMeta(domain, comment) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(META, 'readwrite');
+      t.objectStore(META).put({ domain, comment, updatedAt: new Date().toISOString() });
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+  }
+
   /** Hostname of a URL, '' if unparseable. Sessions are grouped by domain. */
   function domainOf(url) {
     try {
@@ -106,5 +125,5 @@
     return new Blob([bytes], { type: mime });
   }
 
-  globalThis.CFDB = { put, get, getAll, count, del, clear, createItem, dataUrlToBlob, domainOf };
+  globalThis.CFDB = { put, get, getAll, count, del, clear, createItem, dataUrlToBlob, domainOf, getMeta, putMeta };
 })();

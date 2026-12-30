@@ -128,8 +128,15 @@ async function openEditor(selectId) {
       try {
         await sendToTab(tab.id, { type: 'cf-select-item', id: selectId });
       } catch {
-        // editor was mid-reload — it will pick the action up once it boots
+        // No ack: the editor is running stale code or was mid-reload.
+        // Refresh it so it runs the current version, and deliver the
+        // selection through the boot handshake once it's back.
         pendingEditorAction = { type: 'select', id: selectId };
+        try {
+          await chrome.tabs.reload(tab.id);
+        } catch {
+          editorTabId = null;
+        }
       }
     }
     return;

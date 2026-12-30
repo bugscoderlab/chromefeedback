@@ -4,6 +4,25 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.6.0 — 2026-12-30
+
+### Added
+- **Site note per domain** — a "Site note" box in the sidebar for overall
+  feedback about the whole website (not tied to one screenshot). Saved per
+  domain, auto-saved on blur, and printed on the PDF summary page.
+
+### Changed
+- Modals: **Esc closes them**, they can show a **single button** (Help now
+  has just "Got it"), and global tool shortcuts are suppressed while a
+  modal is open.
+
+### Fixed
+- Domain jump after capture is now bulletproof: the editor **acks** the
+  select message, and if it doesn't (stale code after an extension reload,
+  or mid-refresh) the background **reloads the editor tab** and delivers
+  the selection via the boot handshake. Also guards against interleaved
+  loads racing each other.
+
 ## 1.5.1 — 2026-12-30
 
 ### Fixed

@@ -122,7 +122,11 @@ check('hint bar follows tool switches',
   (await editor.locator('#hint-bar').textContent()).includes('Shift+Enter'));
 await editor.locator('#help').click();
 check('help modal opens', (await editor.locator('#modal-title').textContent()).includes('Help'));
-await editor.locator('#modal-cancel').click();
+check('help modal has a single close button',
+  (await editor.locator('#modal-cancel').isVisible()) === false);
+await editor.keyboard.press('Escape');
+check('Esc closes the modal',
+  (await editor.locator('#modal-backdrop').isVisible()) === false);
 
 /* ---- 2. annotate: draw a box and an arrow, add a comment ---- */
 const stage = editor.locator('#stage');
@@ -334,6 +338,15 @@ const itemsAfter = await editor.evaluate(async () => (await CFDB.getAll()).lengt
 check('capturing the editor itself is rejected with a message',
   bannerText.includes('PageNote itself') && itemsAfter === itemsBefore, bannerText);
 
+/* ---- 3c. site note per domain ---- */
+await editor.locator('#site-note').fill('Whole page feels slow on first load.');
+await editor.locator('#save-site-note').click();
+const noteSaved = await editor.evaluate(async () => {
+  const meta = await CFDB.getMeta('localhost');
+  return meta && meta.comment;
+});
+check('site note saved per domain', noteSaved === 'Whole page feels slow on first load.', String(noteSaved));
+
 /* ---- 4. full-page capture ---- */
 await testPage.bringToFront();
 await popup.locator('#btn-fullpage').evaluate((b) => b.click());
@@ -362,6 +375,7 @@ const pdfText = readFileSync(PDF_PATH).toString('latin1');
 const pageCount = (pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length;
 check('PDF has many pages (summary + slices + clean copies)', pageCount >= 6, `${pageCount} pages`);
 check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
+check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
 
 /* ---- 6. keep session on "No", then verify persistence across reload ---- */
 await editor.locator('#modal-cancel').click(); // "No, keep it"

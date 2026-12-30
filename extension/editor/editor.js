@@ -22,6 +22,8 @@
 
   /* -------------------------------------------------- data */
 
+  let loadToken = 0; // guards against interleaved loadItems() calls
+
   /** Items belonging to the currently viewed domain (session). */
   function filteredItems() {
     return state.items.filter((i) => CFDB.domainOf(i.url) === state.domain);
@@ -37,7 +39,9 @@
   }
 
   async function loadItems(selectId) {
+    const token = ++loadToken;
     state.items = await CFDB.getAll();
+    if (token !== loadToken) return; // a newer load superseded this one
     // prune cached object URLs for deleted items
     const ids = new Set(state.items.map((i) => i.id));
     for (const [id, cached] of state.imageCache) {
@@ -59,6 +63,7 @@
       state.domain = domains.includes(preferred) ? preferred : (domains[0] || null);
     }
     renderDomainSelect(domains);
+    renderSiteNote();
     const list = filteredItems();
     if (selectId && list.some((i) => i.id === selectId)) {
       selectItem(selectId);
@@ -88,8 +93,29 @@
     state.domain = e.target.value;
     state.undoStack = [];
     const list = filteredItems();
+    renderSiteNote();
     selectItem(list.length ? list[0].id : null);
   });
+
+  /* -------------------------------------------------- site note (per domain) */
+
+  const siteNoteEl = document.getElementById('site-note');
+
+  async function renderSiteNote() {
+    const meta = state.domain ? await CFDB.getMeta(state.domain) : null;
+    document.getElementById('site-note-domain').textContent = state.domain ? `(${state.domain})` : '';
+    if (document.activeElement !== siteNoteEl) {
+      siteNoteEl.value = (meta && meta.comment) || '';
+    }
+  }
+
+  async function saveSiteNote() {
+    if (!state.domain) return;
+    await CFDB.putMeta(state.domain, siteNoteEl.value.trim());
+  }
+
+  document.getElementById('save-site-note').addEventListener('click', saveSiteNote);
+  siteNoteEl.addEventListener('blur', saveSiteNote);
 
   function currentItem() {
     return state.items.find((i) => i.id === state.currentId) || null;
@@ -460,7 +486,9 @@
         '<p><b>Getting feedback out</b></p>' +
         '<p>1. Capture screenshots with the extension popup (visible area, a region, or the full page).<br>' +
         '2. Annotate each one and write comments on the right — comments are what your AI agent reads.<br>' +
-        '3. Export PDF. Each website keeps its own session; switch sites with the Website dropdown.</p>' +
+        '3. Add a <b>site note</b> for overall feedback about the whole website.<br>' +
+        '4. Export PDF. Each website keeps its own session; switch sites with the Website dropdown.<br>' +
+        'Esc closes this window.</p>' +
         '<p><b>Tools</b> (click the toolbar or press the key)</p>' +
         '<p><b>✋ Select (V)</b> click an annotation · drag to move · drag the blue corner to resize · double-click text to edit · Del deletes<br>' +
         '<b>✏️ Pen (P)</b> drag to draw freehand<br>' +
@@ -473,7 +501,7 @@
         '· Hold <b>Space</b> in any tool to grab and move things; release to keep drawing.<br>' +
         '· <b>Ctrl+Z</b> undoes. Everything saves as you go and survives browser restarts.</p>',
       okText: 'Got it',
-      cancelText: 'Close',
+      cancelText: null, // single button — Esc or click outside also closes
     });
   }
 
@@ -530,6 +558,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+    if (!document.getElementById('modal-backdrop').hidden) return; // modal handles its own keys
     if (e.code === 'Space') {
       // temporary select tool: hold Space to move/resize, release to return
       if (state.tool !== 'select') {
@@ -689,18 +718,25 @@
       const cancelBtn = document.getElementById('modal-cancel');
       okBtn.textContent = okText || 'OK';
       cancelBtn.textContent = cancelText || 'Cancel';
+      cancelBtn.style.display = cancelText ? '' : 'none'; // single-button modals
       backdrop.hidden = false;
 
       function close(result) {
         backdrop.hidden = true;
         okBtn.onclick = cancelBtn.onclick = null;
         backdrop.onclick = null;
+        document.removeEventListener('keydown', onKey, true);
         resolve(result);
+      }
+
+      function onKey(e) {
+        if (e.key === 'Escape') { e.stopPropagation(); close(false); }
       }
 
       okBtn.onclick = () => close(true);
       cancelBtn.onclick = () => close(false);
       backdrop.onclick = (e) => { if (e.target === backdrop) close(false); };
+      document.addEventListener('keydown', onKey, true);
     });
   }
 
@@ -733,7 +769,11 @@
 
     state.busy = true;
     try {
-      await CFExport.exportPdf(sessionItems, { includeClean: wantClean });
+      const meta = state.domain ? await CFDB.getMeta(state.domain) : null;
+      await CFExport.exportPdf(sessionItems, {
+        includeClean: wantClean,
+        generalNote: meta && meta.comment,
+      });
       const clearIt = await showModal({
         title: 'Session exported',
         bodyHTML: `<p>The PDF for <b>${state.domain || 'this site'}</b> has been downloaded. Clear that session?</p>`,
@@ -774,12 +814,17 @@
 
   /* -------------------------------------------------- background messages */
 
-  chrome.runtime.onMessage.addListener((msg) => {
-    if (!msg || typeof msg.type !== 'string') return;
-    if (msg.type === 'cf-select-item') loadItems(msg.id);
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || typeof msg.type !== 'string') return false;
+    if (msg.type === 'cf-select-item') {
+      loadItems(msg.id);
+      sendResponse({ ok: true }); // ack so the background knows we got it
+      return false;
+    }
     if (msg.type === 'cf-export-request') runExport();
     if (msg.type === 'cf-session-cleared') loadItems();
     if (msg.type === 'cf-show-error') showErrorBanner(msg.text);
+    return false;
   });
 
   /* -------------------------------------------------- boot */

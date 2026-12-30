@@ -72,8 +72,19 @@
     doc.setFontSize(10);
     doc.setTextColor(110);
     doc.text(`Generated ${new Date().toLocaleString()}   ·   ${items.length} screenshot(s)`, MARGIN, y + 11);
+    y += 18;
     doc.setTextColor(0);
-    y += 20;
+
+    if (opts && opts.generalNote) {
+      doc.setFont(undefined, 'bold');
+      doc.text('Site note:', MARGIN, y);
+      doc.setFont(undefined, 'normal');
+      doc.setTextColor(80);
+      const noteLines = doc.splitTextToSize(opts.generalNote, CONTENT_W - 22);
+      doc.text(noteLines, MARGIN + 21, y);
+      doc.setTextColor(0);
+      y += noteLines.length * 4.6 + 6;
+    }
 
     items.forEach((item, i) => {
       if (y > PAGE_H - MARGIN - FOOTER_RESERVE - 14) addPage({ summary: true });
