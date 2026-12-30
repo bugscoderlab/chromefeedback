@@ -17,6 +17,21 @@ async function activeTab() {
   return tab;
 }
 
+function isOwnPage(url) {
+  return typeof url === 'string' && url.startsWith(chrome.runtime.getURL(''));
+}
+
+/** Capturing PageNote's own pages (the editor) is never what the user wants
+ *  — say so in the editor's error banner instead of saving a bogus shot. */
+async function rejectOwnPage(tab) {
+  if (!isOwnPage(tab.url)) return;
+  sendToTab(tab.id, {
+    type: 'cf-show-error',
+    text: 'This tab is PageNote itself — switch to the website tab you want to capture, then try again.',
+  }).catch(() => {});
+  throw new Error('Active tab is a PageNote page');
+}
+
 async function captureVisible(windowId) {
   return chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
 }
@@ -38,6 +53,7 @@ async function inject(tabId, file) {
 
 async function captureVisibleFlow() {
   const tab = await activeTab();
+  await rejectOwnPage(tab);
   const dataUrl = await captureVisible(tab.windowId);
   const item = await CFDB.createItem({ url: tab.url, title: tab.title, image: dataUrl });
   await openEditor(item.id);
@@ -45,6 +61,7 @@ async function captureVisibleFlow() {
 
 async function captureRegionFlow() {
   const tab = await activeTab();
+  await rejectOwnPage(tab);
   await inject(tab.id, 'content/select-region.js');
   const rect = await sendToTab(tab.id, { type: 'cf-begin-region-select' });
   const shot = await captureVisible(tab.windowId);
@@ -60,6 +77,7 @@ async function captureRegionFlow() {
 
 async function captureFullPageFlow() {
   const tab = await activeTab();
+  await rejectOwnPage(tab);
   await inject(tab.id, 'content/capture-fullpage.js');
   const result = await sendToTab(tab.id, { type: 'cf-begin-fullpage-capture' });
   if (!result || !result.dataUrl) {
@@ -106,7 +124,14 @@ async function openEditor(selectId) {
   }
   if (tab) {
     await chrome.tabs.update(tab.id, { active: true });
-    if (selectId) await sendToTab(tab.id, { type: 'cf-select-item', id: selectId });
+    if (selectId) {
+      try {
+        await sendToTab(tab.id, { type: 'cf-select-item', id: selectId });
+      } catch {
+        // editor was mid-reload — it will pick the action up once it boots
+        pendingEditorAction = { type: 'select', id: selectId };
+      }
+    }
     return;
   }
   // New tab: the editor asks for pending work once it has booted

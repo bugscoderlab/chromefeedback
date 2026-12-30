@@ -323,6 +323,17 @@ await editor.locator('#domain-select').selectOption('localhost');
 await editor.waitForFunction(() => document.querySelectorAll('.thumb').length === 2, null, { timeout: 5000 });
 check('switching back to localhost shows its 2 screenshots', true);
 
+/* ---- 3b. capturing PageNote's own editor tab is rejected ---- */
+const itemsBefore = await editor.evaluate(async () => (await CFDB.getAll()).length);
+await editor.bringToFront(); // simulates: finished annotating, capture again without switching back
+await popup.locator('#btn-visible').evaluate((b) => b.click());
+await editor.locator('#error-banner').waitFor({ state: 'visible', timeout: 5000 });
+const bannerText = await editor.locator('#error-banner').textContent();
+await editor.locator('#error-banner').click(); // dismiss
+const itemsAfter = await editor.evaluate(async () => (await CFDB.getAll()).length);
+check('capturing the editor itself is rejected with a message',
+  bannerText.includes('PageNote itself') && itemsAfter === itemsBefore, bannerText);
+
 /* ---- 4. full-page capture ---- */
 await testPage.bringToFront();
 await popup.locator('#btn-fullpage').evaluate((b) => b.click());

@@ -779,6 +779,7 @@
     if (msg.type === 'cf-select-item') loadItems(msg.id);
     if (msg.type === 'cf-export-request') runExport();
     if (msg.type === 'cf-session-cleared') loadItems();
+    if (msg.type === 'cf-show-error') showErrorBanner(msg.text);
   });
 
   /* -------------------------------------------------- boot */
@@ -790,6 +791,7 @@
 
   /* Surface unexpected errors in the UI so users can report them verbatim. */
   const banner = document.createElement('div');
+  banner.id = 'error-banner';
   banner.style.cssText =
     'position:fixed;left:12px;bottom:12px;max-width:60%;z-index:999;background:#fef2f2;' +
     'border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:8px 12px;' +

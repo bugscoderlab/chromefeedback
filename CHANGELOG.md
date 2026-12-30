@@ -4,6 +4,17 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.5.1 — 2026-12-30
+
+### Fixed
+- Capturing while the PageNote editor tab is active (easy to do, since
+  captures focus the editor) no longer saves a screenshot of the editor
+  into a bogus domain session. The editor now shows an error banner
+  explaining to switch to the website tab first.
+- Selecting the newly captured screenshot is now retried if the editor tab
+  happened to be mid-reload when the message arrived, so the editor
+  reliably jumps to the right domain session.
+
 ## 1.5.0 — 2026-12-30
 
 ### Added
