@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PageNote Test Page</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f8fafc; }
+  .header { position: fixed; top: 0; left: 0; right: 0; background: #1e293b; color: #fff;
+            padding: 14px 20px; z-index: 5; }
+  .content { padding: 80px 24px 40px; display: flex; gap: 24px; flex-wrap: wrap; }
+  .card { flex: 1; min-width: 300px; background: #fff; border: 1px solid #e2e8f0;
+          border-radius: 12px; padding: 20px; }
+  .ok { font-size: 32px; font-weight: 700; color: #16a34a; }
+  .bad { color: #dc2626; }
+  button { font-size: 15px; padding: 8px 16px; border-radius: 8px;
+           border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+  section { margin: 24px; padding: 20px; border-radius: 12px; }
+  section:nth-child(odd) { background: #eef2ff; }
+  section:nth-child(even) { background: #fef3c7; }
+</style>
+</head>
+<body>
+  <div class="header">☰ Demo App — this header stays fixed while you scroll</div>
+  <div class="content">
+    <div class="card">
+      <h2>Revenue</h2>
+      <p class="ok">$12,430</p>
+      <p style="color:#64748b">+8% vs last month</p>
+      <button>Export report</button>
+    </div>
+    <div class="card">
+      <h2>Active users</h2>
+      <p style="font-size:32px;font-weight:700">1,024</p>
+      <p class="bad">▼ chart fails to load on refresh — a bug worth reporting</p>
+      <button>Refresh chart (does nothing)</button>
+    </div>
+  </div>
+  <!-- Tall content so "Full page" capture has something to stitch -->
+  <section><h3>Section 1</h3><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p></section>
+  <section><h3>Section 2</h3><p>Sed do eiusmod tempor incididunt ut labore et dolore.</p></section>
+  <section><h3>Section 3</h3><p>Ut enim ad minim veniam, quis nostrud exercitation.</p></section>
+  <section><h3>Section 4</h3><p>Duis aute irure dolor in reprehenderit in voluptate.</p></section>
+  <section><h3>Section 5</h3><p>Excepteur sint occaecat cupidatat non proident.</p></section>
+  <section><h3>Section 6</h3><p>Sunt in culpa qui officia deserunt mollit anim id est laborum.</p></section>
+</body>
+</html>
