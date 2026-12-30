@@ -4,6 +4,13 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.2.1 — 2026-12-30
+
+### Fixed
+- Crash ("Maximum call stack size exceeded") when selecting or resizing a
+  dense pen stroke — bounds now computed with a loop instead of spreading
+  thousands of points into `Math.min`/`Math.max`.
+
 ## 1.2.0 — 2026-12-30
 
 ### Added

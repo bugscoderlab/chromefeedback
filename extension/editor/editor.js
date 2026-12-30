@@ -231,7 +231,8 @@
       }
       if (ann.type === 'pen') {
         // scale the whole stroke about its bounding-box top-left
-        const b0 = CFAnnotation.bounds({ type: 'pen', points: rv.orig }, 1, 1);
+        const orig = rv.orig || ann.points;
+        const b0 = CFAnnotation.bounds({ type: 'pen', points: orig }, 1, 1);
         const d0 = Math.hypot(rv.start.x - b0.x, rv.start.y - b0.y);
         const d1 = Math.hypot(cur.x - b0.x, cur.y - b0.y);
         const s = d0 > 0.0001 ? Math.min(Math.max(d1 / d0, 0.2), 10) : 1;

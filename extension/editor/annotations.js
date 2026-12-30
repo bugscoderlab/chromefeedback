@@ -11,7 +11,9 @@
     const p = px(ann, w, h)[0];
     const fontPx = Math.max(8, (ann.fontSize || 0.032) * w);
     const lines = String(ann.text || '').split('\n');
-    const tw = Math.max(...lines.map((l) => l.length), 1) * fontPx * 0.55;
+    let maxLen = 1;
+    for (const line of lines) if (line.length > maxLen) maxLen = line.length;
+    const tw = maxLen * fontPx * 0.55;
     const th = Math.max(lines.length, 1) * fontPx * 1.25;
     return { x: p.x, y: p.y, w: tw, h: th };
   }
@@ -95,13 +97,17 @@
       const b = textBoxPx(ann, w || 1000, h || 1000);
       return { x: ann.points[0].x, y: ann.points[0].y, w: b.w / (w || 1000), h: b.h / (h || 1000) };
     }
-    const xs = ann.points.map((p) => p.x);
-    const ys = ann.points.map((p) => p.y);
-    return {
-      x: Math.min(...xs), y: Math.min(...ys),
-      w: Math.max(...xs) - Math.min(...xs),
-      h: Math.max(...ys) - Math.min(...ys),
-    };
+    // Loop, not Math.min(...xs): dense pen strokes have thousands of points
+    // and the spread form overflows the call stack.
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of ann.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    if (!Number.isFinite(minX)) return { x: 0, y: 0, w: 0, h: 0 };
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
   }
 
   function distToSegment(p, a, b) {
