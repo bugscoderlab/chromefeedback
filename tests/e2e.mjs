@@ -7,8 +7,10 @@
 import { chromium } from 'playwright';
 import { createServer } from 'http';
 import { readFileSync, statSync, rmSync } from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-const EXT_PATH = '/root/chromefeedback/extension';
+const EXT_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../extension');
 const PDF_PATH = '/tmp/opencode/test-feedback.pdf';
 const PROFILE = '/tmp/opencode/pw-profile';
 let failures = 0;

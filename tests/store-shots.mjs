@@ -8,9 +8,11 @@ import { chromium } from 'playwright';
 import { createServer } from 'http';
 import { rmSync } from 'fs';
 import crypto from 'crypto';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-const EXT_PATH = '/root/chromefeedback/extension';
-const OUT = '/root/chromefeedback/store-assets';
+const EXT_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../extension');
+const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../store-assets');
 rmSync(OUT, { recursive: true, force: true });
 await import('fs').then((fs) => fs.mkdirSync(OUT, { recursive: true }));
 
