@@ -663,6 +663,25 @@
   resizeStage();
   loadItems();
 
+  /* Surface unexpected errors in the UI so users can report them verbatim. */
+  const banner = document.createElement('div');
+  banner.style.cssText =
+    'position:fixed;left:12px;bottom:12px;max-width:60%;z-index:999;background:#fef2f2;' +
+    'border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:8px 12px;' +
+    'font:12px/1.4 system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.15);display:none;';
+  document.body.appendChild(banner);
+  function showErrorBanner(text) {
+    banner.textContent = '⚠ ' + text + '  (click to dismiss)';
+    banner.style.display = 'block';
+    banner.onclick = () => { banner.style.display = 'none'; };
+  }
+  window.addEventListener('error', (e) => {
+    showErrorBanner(`${e.message} — ${(e.filename || '').split('/').pop()}:${e.lineno}`);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    showErrorBanner(String((e.reason && e.reason.message) || e.reason));
+  });
+
   // Ask the background worker for anything queued for us (e.g. the
   // screenshot to select, or an export request that opened this tab).
   chrome.runtime.sendMessage({ type: 'cf-editor-ready' }, (resp) => {

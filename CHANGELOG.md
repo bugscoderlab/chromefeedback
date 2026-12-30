@@ -4,6 +4,12 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.2.2 — 2026-12-30
+
+### Added
+- Unexpected errors in the editor now show a dismissible red banner with
+  the full message and file:line, so bug reports can quote them verbatim.
+
 ## 1.2.1 — 2026-12-30
 
 ### Fixed
