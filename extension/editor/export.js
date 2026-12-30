@@ -105,9 +105,40 @@
 
     /* ---------------- screenshot sections ---------------- */
 
-    /** Draw a screenshot scaled to fit a single page (one shot, one page). */
-    function addImagePages(canvas, meta) {
-      const availH = PAGE_H - y - FOOTER_RESERVE - 4;
+    /** Vertical space a comments block will occupy (0 if none). */
+    function measureComments(item) {
+      const comments = item.comments || [];
+      if (!comments.length) return 0;
+      let lines = 0;
+      comments.forEach((c) => { lines += doc.splitTextToSize(c.text, CONTENT_W - 8).length; });
+      return 10 + lines * 4.6 + 2;
+    }
+
+    /** Vertical space the technical-details block will occupy (0 if none). */
+    function measureTechnical(item) {
+      const hasErrors = item.errors && item.errors.length;
+      if (!item.env && !hasErrors) return 0;
+      let envLines = 0;
+      if (item.env) {
+        const e = item.env;
+        envLines = doc.splitTextToSize([
+          `- Browser: ${e.browser}`, `- OS: ${e.os}`, `- Viewport: ${e.viewport} @${e.dpr}x`,
+          `- Language: ${e.language}`, `- Captured: ${new Date(e.capturedAt).toLocaleString()}`,
+        ].join('\n'), CONTENT_W).length;
+      }
+      let errLines = 0;
+      if (hasErrors) {
+        const lines = [];
+        item.errors.slice(0, 8).forEach((er) => lines.push(`[${er.kind}] ${er.text}`));
+        errLines = doc.splitTextToSize(lines.join('\n'), CONTENT_W).length;
+      }
+      return 8 + envLines * 4.6 + (errLines ? 6 + errLines * 4.2 : 0);
+    }
+
+    /** Draw a screenshot scaled to fit this page, leaving `reserve` mm at
+     *  the bottom for its comments/technical block (one shot, one page). */
+    function addImagePages(canvas, meta, reserve) {
+      const availH = PAGE_H - y - FOOTER_RESERVE - 4 - (reserve || 0);
       const hAtFull = (canvas.height * CONTENT_W) / canvas.width;
       const scale = Math.min(1, availH / hAtFull);
       const w = CONTENT_W * scale;
@@ -187,7 +218,7 @@
       y += 8;
 
       const annotated = await renderCanvas(item, true);
-      addImagePages(annotated, meta);
+      addImagePages(annotated, meta, measureComments(item) + measureTechnical(item));
       addComments(item);
       addTechnical(item);
 

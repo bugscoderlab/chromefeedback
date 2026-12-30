@@ -4,6 +4,13 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.10.1 — 2026-12-30
+
+### Changed
+- Each screenshot now shares its page with its own comments and technical
+  details — the image scales down to leave room for them instead of
+  pushing them to a following page.
+
 ## 1.10.0 — 2026-12-30
 
 ### Changed
