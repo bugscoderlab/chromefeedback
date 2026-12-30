@@ -391,8 +391,11 @@ const pageCount = (pdfText.match(/\/Type\s*\/Page[^s]/g) || []).length;
 check('PDF has many pages (summary + slices + clean copies)', pageCount >= 6, `${pageCount} pages`);
 check('PDF contains only the exported domain', !pdfText.includes('127.0.0.1'));
 check('PDF summary carries the site note', pdfText.includes('Whole page feels slow'));
+check('PDF is markdown-structured for AI extraction',
+  pdfText.includes('# Website Feedback Report') && pdfText.includes('## Screenshot 1 of 3'),
+  'headings present');
 check('PDF carries technical details and console errors',
-  pdfText.includes('Technical details') && pdfText.includes('pagenote-test-error'));
+  pdfText.includes('### Technical details') && pdfText.includes('pagenote-test-error'));
 
 /* ---- 6. keep session on "No", then verify persistence across reload ---- */
 await editor.locator('#modal-cancel').click(); // "No, keep it"
@@ -410,6 +413,18 @@ const editor2 = await editor2Promise;
 await editor2.waitForURL(/editor\.html/);
 await editor2.waitForFunction(() => document.querySelectorAll('.thumb').length === 3, null, { timeout: 15000 });
 check('editor opens from the popup without capturing', true);
+
+/* ---- 8. new session also clears the site note ---- */
+await editor2.locator('#new-session').click();
+await editor2.waitForTimeout(300);
+await editor2.locator('#modal-ok').click(); // confirm
+// localhost is emptied, so the editor switches to the other domain's
+// remaining screenshot — the point is localhost's data is gone.
+await editor2.waitForFunction(async () => !(await CFDB.getMeta('localhost')), null, { timeout: 5000 }).catch(() => {});
+const metaAfter = await editor2.evaluate(async () => await CFDB.getMeta('localhost'));
+check('new session clears the domain\'s site note',
+  metaAfter === undefined || metaAfter === null,
+  `meta=${JSON.stringify(metaAfter)}`);
 
 await context.close();
 server.close();

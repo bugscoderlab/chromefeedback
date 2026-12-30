@@ -90,6 +90,16 @@
     });
   }
 
+  async function delMeta(domain) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(META, 'readwrite');
+      t.objectStore(META).delete(domain);
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+  }
+
   /** Hostname of a URL, '' if unparseable. Sessions are grouped by domain. */
   function domainOf(url) {
     try {
@@ -127,5 +137,5 @@
     return new Blob([bytes], { type: mime });
   }
 
-  globalThis.CFDB = { put, get, getAll, count, del, clear, createItem, dataUrlToBlob, domainOf, getMeta, putMeta };
+  globalThis.CFDB = { put, get, getAll, count, del, clear, createItem, dataUrlToBlob, domainOf, getMeta, putMeta, delMeta };
 })();

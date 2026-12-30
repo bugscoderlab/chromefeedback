@@ -38,7 +38,7 @@
   }
 
   function footerText(meta) {
-    if (!meta || meta.summary) return 'Website Feedback Report';
+    if (!meta || meta.summary) return '# Website Feedback Report';
     const parts = [];
     if (meta.title) parts.push(meta.title);
     if (meta.url) parts.push(meta.url);
@@ -67,7 +67,7 @@
 
     doc.setFontSize(16);
     doc.setFont(undefined, 'bold');
-    doc.text('Website Feedback Report', MARGIN, y + 4);
+    doc.text('# Website Feedback Report', MARGIN, y + 4);
     doc.setFont(undefined, 'normal');
     doc.setFontSize(10);
     doc.setTextColor(110);
@@ -77,26 +77,28 @@
 
     if (opts && opts.generalNote) {
       doc.setFont(undefined, 'bold');
-      doc.text('Site note:', MARGIN, y);
+      doc.setFontSize(11);
+      doc.text('## Site note', MARGIN, y);
       doc.setFont(undefined, 'normal');
+      doc.setFontSize(10);
       doc.setTextColor(80);
-      const noteLines = doc.splitTextToSize(opts.generalNote, CONTENT_W - 22);
-      doc.text(noteLines, MARGIN + 21, y);
+      const noteLines = doc.splitTextToSize(opts.generalNote, CONTENT_W);
+      doc.text(noteLines, MARGIN, y + 5, { lineHeightFactor: 1.45 });
       doc.setTextColor(0);
-      y += noteLines.length * 4.6 + 6;
+      y += noteLines.length * 4.6 + 8;
     }
 
     items.forEach((item, i) => {
       if (y > PAGE_H - MARGIN - FOOTER_RESERVE - 14) addPage({ summary: true });
-      doc.setFontSize(11);
+      doc.setFontSize(10);
       doc.setFont(undefined, 'bold');
-      doc.text(`#${i + 1}  ${truncate(item.title || '(no title)', 70)}`, MARGIN, y);
+      doc.text(`- [${i + 1}] ${truncate(item.title || '(no title)', 70)}`, MARGIN, y);
       doc.setFont(undefined, 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8);
       doc.setTextColor(110);
-      const urlLines = doc.splitTextToSize(item.url || '', CONTENT_W - 6);
-      doc.text(urlLines, MARGIN + 6, y + 4.5);
-      doc.text(`Captured ${new Date(item.createdAt).toLocaleString()}   ·   ${(item.comments || []).length} comment(s)`, MARGIN + 6, y + 4.5 + urlLines.length * 4);
+      const urlLines = doc.splitTextToSize(`  ${item.url || ''}`, CONTENT_W - 6);
+      doc.text(urlLines, MARGIN + 4, y + 4);
+      doc.text(`  Captured ${new Date(item.createdAt).toLocaleString()}   ·   ${(item.comments || []).length} comment(s)`, MARGIN + 4, y + 4 + urlLines.length * 4);
       doc.setTextColor(0);
       y += 6 + urlLines.length * 4 + 5;
     });
@@ -144,13 +146,13 @@
       const lines = [];
       comments.forEach((c, i) => {
         const wrapped = doc.splitTextToSize(c.text, CONTENT_W - 8);
-        wrapped.forEach((line, j) => lines.push(j === 0 ? `${i + 1}.  ${line}` : `    ${line}`));
+        wrapped.forEach((line, j) => lines.push(j === 0 ? `${i + 1}. ${line}` : `   ${line}`));
       });
-      const blockH = 8 + lines.length * 4.6;
+      const blockH = 10 + lines.length * 4.6;
       if (y + blockH > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(pageMeta[pageMeta.length - 1]);
       doc.setFont(undefined, 'bold');
       doc.setFontSize(11);
-      doc.text('Comments', MARGIN, y + 5);
+      doc.text('### Comments', MARGIN, y + 5);
       doc.setFont(undefined, 'normal');
       doc.setFontSize(10);
       doc.text(lines, MARGIN, y + 10, { lineHeightFactor: 1.45 });
@@ -160,25 +162,38 @@
     function addTechnical(item) {
       const hasErrors = item.errors && item.errors.length;
       if (!item.env && !hasErrors) return;
-      if (y + 16 > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(pageMeta[pageMeta.length - 1]);
-      doc.setFontSize(8);
-      doc.setTextColor(140);
-      if (item.env) {
-        const e = item.env;
-        doc.text(doc.splitTextToSize(
-          `Technical details: ${e.browser} · ${e.os} · viewport ${e.viewport} @${e.dpr}x · ${e.language} · ${new Date(e.capturedAt).toLocaleString()}`,
-          CONTENT_W), MARGIN, y + 4);
-        y += 6;
-      }
+      doc.setFontSize(9);
+      const envBullets = item.env ? [
+        `- Browser: ${item.env.browser}`,
+        `- OS: ${item.env.os}`,
+        `- Viewport: ${item.env.viewport} @${item.env.dpr}x`,
+        `- Language: ${item.env.language}`,
+        `- Captured: ${new Date(item.env.capturedAt).toLocaleString()}`,
+      ] : [];
+      const errLines = [];
       if (hasErrors) {
+        item.errors.slice(0, 8).forEach((er, i) => errLines.push(`${i + 1}. [${er.kind}] ${er.text}`));
+      }
+      const envWrapped = envBullets.length ? doc.splitTextToSize(envBullets.join('\n'), CONTENT_W) : [];
+      const errWrapped = errLines.length ? doc.splitTextToSize(errLines.join('\n'), CONTENT_W) : [];
+      const needed = 10 + envWrapped.length * 4.6 + (errWrapped.length ? 8 + errWrapped.length * 4.2 : 0);
+      if (y + needed > PAGE_H - MARGIN - FOOTER_RESERVE) addPage(pageMeta[pageMeta.length - 1]);
+      let cy = y + 5;
+      doc.setFont(undefined, 'bold');
+      doc.text('### Technical details', MARGIN, cy);
+      doc.setFont(undefined, 'normal');
+      doc.setTextColor(90);
+      if (envWrapped.length) {
+        doc.text(envWrapped, MARGIN, cy + 4, { lineHeightFactor: 1.45 });
+        cy += envWrapped.length * 4.6 + 3;
+      }
+      if (errWrapped.length) {
         doc.setTextColor(190, 40, 40);
-        const lines = [];
-        item.errors.slice(0, 8).forEach((er, i) => lines.push(`${i + 1}. [${er.kind}] ${er.text}`));
-        const wrapped = doc.splitTextToSize(lines.join('\n'), CONTENT_W);
-        doc.text(wrapped, MARGIN, y + 4);
-        y += wrapped.length * 3.6 + 4;
+        doc.text(errWrapped, MARGIN, cy + 4, { lineHeightFactor: 1.4 });
+        cy += errWrapped.length * 4.2 + 4;
         doc.setTextColor(0);
       }
+      y = cy;
     }
 
     for (let i = 0; i < items.length; i++) {
@@ -188,13 +203,9 @@
       addPage(meta);
       doc.setFont(undefined, 'bold');
       doc.setFontSize(13);
-      doc.text(`Screenshot ${i + 1} of ${items.length}`, MARGIN, y + 2);
+      doc.text(`## Screenshot ${i + 1} of ${items.length}${item.title ? ': ' + truncate(item.title, 60) : ''}`, MARGIN, y + 2);
       doc.setFont(undefined, 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(110);
-      doc.text(truncate(item.title || '', 80), MARGIN, y + 7);
-      doc.setTextColor(0);
-      y += 11;
+      y += 8;
 
       const annotated = await renderCanvas(item, true);
       addImagePages(annotated, meta);
@@ -205,7 +216,7 @@
         addPage(meta);
         doc.setFontSize(11);
         doc.setFont(undefined, 'italic');
-        doc.text(`Screenshot ${i + 1} — clean original (no annotations)`, MARGIN, y + 2);
+        doc.text(`## Screenshot ${i + 1} — clean original (no annotations)`, MARGIN, y + 2);
         doc.setFont(undefined, 'normal');
         y += 7;
         const clean = await renderCanvas(item, false);

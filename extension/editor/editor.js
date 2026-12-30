@@ -797,6 +797,7 @@
       });
       if (clearIt) {
         for (const item of sessionItems) await CFDB.del(item.id);
+        await CFDB.delMeta(state.domain).catch(() => {});
         await loadItems();
       }
     } catch (err) {
@@ -824,6 +825,7 @@
     });
     if (!ok) return;
     for (const item of sessionItems) await CFDB.del(item.id);
+    await CFDB.delMeta(state.domain).catch(() => {});
     await loadItems();
   });
 
