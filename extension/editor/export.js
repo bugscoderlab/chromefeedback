@@ -192,7 +192,7 @@
 
     const stamp = new Date()
       .toISOString().replace(/[-:]/g, '').replace(/\..+/, '').replace('T', '-');
-    const filename = `feedback-${stamp}.pdf`;
+    const filename = `pagenote-${stamp}.pdf`;
     doc.save(filename);
     return filename;
   }

@@ -5,7 +5,7 @@ Screenshots are in `store-assets/` (1280×800 each, as required).
 
 ## Product details
 
-**Name:** Chrome Feedback
+**Name:** PageNote
 
 **Summary** (132-char limit):
 
@@ -19,7 +19,7 @@ Screenshots are in `store-assets/` (1280×800 each, as required).
 
 > Turn website feedback into ready-to-file issues.
 >
-> Chrome Feedback captures screenshots of any page three ways — the visible
+> PageNote captures screenshots of any page three ways — the visible
 > area, a drag-and-drop region, or the entire full page — and opens each
 > capture in an annotation editor. Draw arrows, boxes, highlights, and
 > freehand notes directly on the screenshot, then write plain-text comments
@@ -76,7 +76,7 @@ bundled library (jsPDF) is included locally in the extension package.
 ## Store listing checklist
 
 - [ ] Register at https://chrome.google.com/webstore/devconsole/ ($5 one-time)
-- [ ] `python3 tools/make_store_zip.py` → upload `chrome-feedback-store.zip`
+- [ ] `python3 tools/make_store_zip.py` → upload `pagenote-store.zip`
 - [ ] Paste name, summary, description, category, language above
 - [ ] Paste privacy justification; select "does not collect data"
 - [ ] Upload the 3 screenshots

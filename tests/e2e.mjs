@@ -1,4 +1,4 @@
-/* End-to-end test for the Chrome Feedback extension using Playwright.
+/* End-to-end test for the PageNote extension using Playwright.
  * Runs real Chromium with the extension loaded (headful under Xvfb):
  *   visible capture → annotate → comment → region capture → full-page
  *   capture → export PDF (with clean originals) → verify download.

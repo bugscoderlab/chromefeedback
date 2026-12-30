@@ -1,4 +1,4 @@
-# Chrome Feedback
+# PageNote
 
 Capture website screenshots, annotate them with drawings and comments, and
 export everything as a single PDF — ready to hand to an AI agent or issue
@@ -82,7 +82,7 @@ xvfb-run -a node e2e.mjs   # Linux; on macOS/Windows just: node e2e.mjs
    [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole/)
    (one-time $5 fee).
 2. Run `python3 tools/make_store_zip.py` — it produces
-   `chrome-feedback-store.zip` with the manifest at the ZIP root, as Google
+   `pagenote-store.zip` with the manifest at the ZIP root, as Google
    requires.
 3. In the dashboard: **New item** → upload the ZIP.
 4. Fill in the listing:

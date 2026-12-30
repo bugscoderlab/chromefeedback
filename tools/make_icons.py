@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Chrome Feedback extension icons (pure stdlib, no PIL).
+"""Generate the PageNote extension icons (pure stdlib, no PIL).
 
 Design: rounded blue square, white speech bubble with a tail, three dots.
 Renders at 4x supersampling and downsamples for smooth edges.

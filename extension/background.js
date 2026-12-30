@@ -1,5 +1,5 @@
 /* Background service worker: capture orchestration, session storage,
- * and editor-tab management for the Chrome Feedback extension. */
+ * and editor-tab management for the PageNote extension. */
 importScripts('db.js');
 
 let editorTabId = null;

@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "extension"
-OUT = ROOT / "chrome-feedback-store.zip"
+OUT = ROOT / "pagenote-store.zip"
 
 EXCLUDE = {".DS_Store"}
 

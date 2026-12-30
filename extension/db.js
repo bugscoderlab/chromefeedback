@@ -1,9 +1,9 @@
-/* Shared IndexedDB layer for the Chrome Feedback extension.
+/* Shared IndexedDB layer for the PageNote extension.
  * Loaded as a classic script by the service worker (importScripts)
  * and by the editor page. Attaches everything to globalThis.CFDB.
  */
 (function () {
-  const DB_NAME = 'chrome-feedback';
+  const DB_NAME = 'pagenote';
   const DB_VERSION = 1;
   const STORE = 'screenshots';
 
