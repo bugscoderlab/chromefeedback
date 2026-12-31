@@ -4,6 +4,15 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.13.0 — 2026-12-31
+
+### Added
+- **Version handshake with stale-editor force-reload.** The editor reports
+  its code version in every ack and at boot; the background compares it to
+  the manifest and reloads any editor running older code, redelivering the
+  pending action. Long-lived editor tabs can no longer export with an
+  outdated layout. e2e asserts the two version constants stay in sync.
+
 ## 1.12.2 — 2026-12-30
 
 ### Fixed

@@ -125,6 +125,16 @@ async function waitThumbs(n, timeoutMs) {
 /* ---- 1. visible capture already triggered above; wait for it ---- */
 check('visible capture lands in editor', await waitThumbs(1, 15000));
 
+/* ---- 0.5. version handshake constants stay in sync ---- */
+const verSync = await editor.evaluate(async () => {
+  const manifestVer = chrome.runtime.getManifest().version;
+  const src = await (await fetch('editor.js')).text();
+  const m = src.match(/EDITOR_VERSION = '([^']+)'/);
+  return { manifestVer, editorVer: m && m[1] };
+});
+check('editor version matches manifest (stale-reload handshake)',
+  verSync.editorVer === verSync.manifestVer, JSON.stringify(verSync));
+
 /* ---- 1b. discoverability: hint bar + help ---- */
 check('hint bar shows guidance for the active tool',
   (await editor.locator('#hint-bar').textContent()).includes('draw'));

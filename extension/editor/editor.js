@@ -4,6 +4,11 @@
   const sctx = stage.getContext('2d');
   const emptyMsg = document.getElementById('empty');
 
+  /* Bumped every release. The background compares it against the manifest
+   * version and force-reloads editors running stale code — without this, a
+   * long-lived editor tab keeps exporting with an old layout. */
+  const EDITOR_VERSION = '1.13.0';
+
   const state = {
     items: [],
     currentId: null,
@@ -910,12 +915,12 @@
     if (!msg || typeof msg.type !== 'string') return false;
     if (msg.type === 'cf-select-item') {
       loadItems(msg.id);
-      sendResponse({ ok: true }); // ack so the background knows we got it
+      sendResponse({ ok: true, v: EDITOR_VERSION }); // ack so the background knows we got it
       return false;
     }
     if (msg.type === 'cf-export-request') {
       runExport();
-      sendResponse({ ok: true }); // ack so the background knows we got it
+      sendResponse({ ok: true, v: EDITOR_VERSION }); // ack so the background knows we got it
       return false;
     }
     if (msg.type === 'cf-session-cleared') loadItems();
@@ -952,8 +957,11 @@
 
   // Ask the background worker for anything queued for us (e.g. the
   // screenshot to select, or an export request that opened this tab).
-  chrome.runtime.sendMessage({ type: 'cf-editor-ready' }, (resp) => {
+  // We also report our code version; a mismatch means the extension was
+  // reloaded while this tab sat open, so we refresh ourselves.
+  chrome.runtime.sendMessage({ type: 'cf-editor-ready', v: EDITOR_VERSION }, (resp) => {
     const action = resp || {};
+    if (action.type === 'reload') { location.reload(); return; }
     if (action.type === 'select' && action.id) loadItems(action.id);
     if (action.type === 'export') runExport();
   });

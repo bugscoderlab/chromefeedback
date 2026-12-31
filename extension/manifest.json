@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PageNote",
-  "version": "1.12.2",
+  "version": "1.13.0",
   "description": "Capture website screenshots, annotate them with drawings and comments, and export everything as a PDF for your issue tracker or AI agent.",
   "permissions": ["activeTab", "scripting", "tabs", "downloads"],
   "host_permissions": ["<all_urls>"],

@@ -5,6 +5,14 @@ importScripts('db.js');
 let editorTabId = null;
 let pendingEditorAction = null; // {type:'select', id} | {type:'export'} — delivered when the editor boots
 
+const EXPECTED_EDITOR_VERSION = chrome.runtime.getManifest().version;
+
+/** True when an ack/boot message reports a version different from the
+ *  extension's (or none at all) — i.e. the tab runs stale code. */
+function isStaleVersion(reported) {
+  return reported !== EXPECTED_EDITOR_VERSION;
+}
+
 chrome.tabs.onRemoved.addListener((tabId) => {
   if (tabId === editorTabId) editorTabId = null;
 });
@@ -142,11 +150,12 @@ async function openEditor(selectId) {
     await chrome.tabs.update(tab.id, { active: true });
     if (selectId) {
       try {
-        await sendToTab(tab.id, { type: 'cf-select-item', id: selectId });
+        const ack = await sendToTab(tab.id, { type: 'cf-select-item', id: selectId });
+        if (isStaleVersion(ack && ack.v)) throw new Error('stale editor');
       } catch {
-        // No ack: the editor is running stale code or was mid-reload.
-        // Refresh it so it runs the current version, and deliver the
-        // selection through the boot handshake once it's back.
+        // Stale or mid-reload editor: refresh it so it runs the current
+        // version, and deliver the selection through the boot handshake
+        // once it's back.
         pendingEditorAction = { type: 'select', id: selectId };
         try {
           await chrome.tabs.reload(tab.id);
@@ -182,6 +191,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'cf-editor-ready': {
         const action = pendingEditorAction;
         pendingEditorAction = null;
+        if (isStaleVersion(msg.v)) return { type: 'reload' };
         return action || {};
       }
       case 'cf-count': {
@@ -209,7 +219,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const created = await openEditor(null);
         if (!created) {
           try {
-            await sendToTab(editorTabId, { type: 'cf-export-request' });
+            const ack = await sendToTab(editorTabId, { type: 'cf-export-request' });
+            if (isStaleVersion(ack && ack.v)) throw new Error('stale editor');
           } catch {
             pendingEditorAction = { type: 'export' };
             try {
