@@ -39,6 +39,7 @@ button {
   font: inherit;
   cursor: pointer;
   text-align: left;
+  white-space: nowrap;
 }
 
 button:hover { background: #f3f4f6; }

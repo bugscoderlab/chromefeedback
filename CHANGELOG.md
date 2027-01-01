@@ -4,6 +4,12 @@ All notable changes to PageNote are documented here. Versions follow
 [Semantic Versioning](https://semver.org): `major.minor.patch` — new
 features bump minor, fixes bump patch.
 
+## 1.13.1 — 2027-01-01
+
+### Fixed
+- Popup button labels stay on one line (renamed to "🗂 Screenshots" and
+  buttons no longer wrap text).
+
 ## 1.13.0 — 2026-12-31
 
 ### Added

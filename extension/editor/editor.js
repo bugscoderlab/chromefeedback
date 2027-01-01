@@ -7,7 +7,7 @@
   /* Bumped every release. The background compares it against the manifest
    * version and force-reloads editors running stale code — without this, a
    * long-lived editor tab keeps exporting with an old layout. */
-  const EDITOR_VERSION = '1.13.0';
+  const EDITOR_VERSION = '1.13.1';
 
   const state = {
     items: [],
